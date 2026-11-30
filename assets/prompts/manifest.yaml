@@ -60,6 +60,11 @@ skills:
     prompt_dir: skills/smam/status
     tools:
     - check_smam_scheme_status
+  bihar_schemes.status:
+    prompt_dir: skills/bihar_schemes/status
+    tools:
+    - check_bihar_scheme_status_with_otp
+    - initiate_bihar_scheme_status_check
   aif.status:
     prompt_dir: skills/aif/status
     tools:
@@ -164,6 +169,7 @@ agents:
     - pmfby.grievances
     - soil_health.status
     - smam.status
+    - bihar_schemes.status
     - aif.status
     - kcc.status
     - khc.grievances

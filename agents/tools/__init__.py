@@ -11,7 +11,11 @@ from helpers.gemma_schema import gemma_compatible
 from agents.tools.ffs import ffs_send_otp, ffs_verify_otp, ffs_get_entitlement, ffs_find_shops, ffs_create_booking
 
 from agents.tools.amul_vistaar import call_amul_vistaar_network
-from agents.tools.bihar_vistaar import call_bihar_vistaar_network
+from agents.tools.bihar_vistaar import (
+    call_bihar_vistaar_network,
+    initiate_bihar_scheme_status_check,
+    check_bihar_scheme_status_with_otp,
+)
 from agents.tools.maha_vistaar import call_maha_vistaar_network
 from agents.tools.pmkisan_scheme_status import (
     initiate_pm_kisan_status_check,
@@ -106,6 +110,16 @@ TOOLS = [
     ),
     Tool(
         call_bihar_vistaar_network,
+        takes_ctx=True,
+        strict=False,
+    ),
+    Tool(
+        initiate_bihar_scheme_status_check,
+        takes_ctx=True,
+        strict=False,
+    ),
+    Tool(
+        check_bihar_scheme_status_with_otp,
         takes_ctx=True,
         strict=False,
     ),
