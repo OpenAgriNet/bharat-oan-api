@@ -26,6 +26,9 @@ logger = get_logger(__name__)
 
 DEFAULT_SCHEME_DOMAIN = "bihar-scheme:oan"
 DEFAULT_SEARCH_TTL = "PT30S"
+# init/status are addressed to one BPP (search is broadcast), so the BAP client needs these.
+DEFAULT_BPP_ID = "bpp-network-bihar"
+DEFAULT_BPP_URI = "https://bv-adapter.biharkrishi.in/bpp/receiver"
 
 
 def _scheme_domain() -> str:
@@ -236,6 +239,8 @@ def _context(action: str, transaction_id: str, ctx: RunContext[FarmerContext]) -
         "version": "1.1.0",
         "bap_id": os.getenv("BAP_ID"),
         "bap_uri": os.getenv("BAP_URI"),
+        "bpp_id": (os.getenv("BIHAR_BPP_ID") or "").strip() or DEFAULT_BPP_ID,
+        "bpp_uri": (os.getenv("BIHAR_BPP_URI") or "").strip() or DEFAULT_BPP_URI,
         "transaction_id": transaction_id,
         "message_id": str(uuid.uuid4()),
         "timestamp": _iso_timestamp(),

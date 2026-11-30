@@ -66,6 +66,9 @@ def test_init_then_status_share_transaction_and_payload_shapes(calls):
     assert init["context"]["transaction_id"] == status["context"]["transaction_id"]
     assert init["context"]["message_id"] != status["context"]["message_id"]
     assert init["context"]["domain"] == "bihar-scheme:oan"
+    for c in (init["context"], status["context"]):
+        assert c["bpp_id"] == "bpp-network-bihar"
+        assert c["bpp_uri"] == "https://bv-adapter.biharkrishi.in/bpp/receiver"
     reg = init["message"]["order"]["fulfillments"][0]["customer"]["person"]["tags"][0]
     assert reg["descriptor"]["code"] == "reg-details"
     assert reg["list"] == [{"descriptor": {"code": "reg-number"}, "value": "350583549"}]
