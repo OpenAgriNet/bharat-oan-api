@@ -205,6 +205,56 @@ verified correct, but not verified identical to v1.
 
 ---
 
+## The nearby flow (`MANDI_V2_FLOW=nearby`)
+
+> **Source:** code in `agents/tools/v2/mandi_nearby.py`; the network side verified
+> against the live Agmarknet on a local stack, 2026-12-01. Not yet run on dev.
+
+**The short version.** The flow above picks a market from the catalog and asks
+Agmarknet about that market only, so it often says "no data" where v1 gives a
+price. The nearby flow sends the **farmer's point** instead, and Agmarknet's
+`/v1/fetch-agmarknet-vistaar-location` returns the nearest mandi with prices,
+the way v1 works. Only one flow runs at a time.
+
+**Example.** A farmer asks "What was the tomato price at Matheran yesterday?"
+
+1. `forward_geocode` gives Matheran's point, 18.99, 73.27.
+2. **Discover** returns the Agmarknet mandis within 50 km, each with its point
+   and its crops. No crop filter. "Tomato" is found in their crop lists: code 65.
+   If no nearby mandi lists the crop, the answer is "no data".
+3. **One select** carries code 65, the dates, and the farmer's point in
+   `resourceAttributes.coverageAreas`. Agmarknet returns APMC Panvel's prices.
+4. **The chat checks the place.** "Matheran" is not in "APMC Panvel, Raigad,
+   Maharashtra", and Panvel is 16.7 km away, more than 10 km. So the farmer is
+   told "nearest mandi with prices: APMC Panvel, about 16.7 km away" and sees the
+   prices only after agreeing (`include_nearby_mandis=true`).
+
+**Why the place check is in the chat.** v1 makes it in pv-backend
+(`location-match.ts`). v2 has no backend in the path, so the tool makes it, with
+the same rule: every place word the farmer gave appears in the mandi, district or
+state name, or the mandi is within 10 km.
+
+**What else changes.** The crop code comes from the discovered mandis, not from
+`assets/commodity_codes.json`. Every variety is shown. The place is shown by
+name, not as Agmarknet's codes.
+
+**Turning it on.** Both sides must change together:
+
+| Where | Setting |
+|---|---|
+| chat API | `MANDI_BECKN_VERSION=v2`, `MANDI_V2_FLOW=nearby` |
+| registry, Agmarknet entry | path `/v1/fetch-agmarknet-vistaar-location`, mapping `network-specs` `api/external/agmarknet/nearby-prices/v0.2/mappings/select.yaml` |
+| adapter, Agmarknet auth | `answerStatuses: "400"`, so Agmarknet's no-data 400 reads as no data |
+
+Without the adapter setting the no-data 400 still comes back as a 502, which the
+tool also reads as no data.
+
+**Watch out for.** Agmarknet's own market list places one Ahilyanagar-district
+mandi about 4 km from Lonavala, so a Lonavala question returns it as the
+farmer's own mandi. v1 does the same; only Agmarknet can correct it.
+
+---
+
 ## What is still on v1
 
 Seventeen tools still build a v1 payload and post it to the BAP:
