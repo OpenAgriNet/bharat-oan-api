@@ -57,7 +57,7 @@ Both of `needs` are satisfied. AIF can be registered as-is.
 | `KCC_PASSWORD` | `KCC_PASSWORD` | none |
 | `KCC_ENCRYPTION_KEY` | `KCC_SECRET_KEY` | **renamed on load** |
 | `KCC_TOKEN_URL` | `KCC_TOKEN_URL ` | **trailing space in the key, will not load** |
-| -- | `KCC_IV` | extra; confirm whether the AES IV is configurable or derived |
+| `KCC_ENCRYPTION_IV` | `KCC_IV` | **renamed on load.** Resolved 2026-12-01: the IV is configurable and required. Without `envelopeIvEnv` naming it the adapter falls back to the key's first block and KCC answers "Unable to decrypting payload" |
 
 The `KCC_TOKEN_URL` value is 26 characters, the exact length of
 `/kccintegration/auth/token`. If it is a path rather than an absolute URL,
