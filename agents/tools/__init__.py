@@ -155,7 +155,11 @@ else:
     from agents.tools.weather import weather_forecast
 from agents.tools.imd_advisory import imd_agromet_advisory
 # The one capability whose v2 output is byte-identical to v1.
-if _beckn_v2("MANDI"):
+# MANDI_V2_FLOW=nearby swaps in the flow that sends the farmer's point to Agmarknet's
+# nearby endpoint; the adapter's Agmarknet entry must point at that endpoint too.
+if _beckn_v2("MANDI") and os.getenv("MANDI_V2_FLOW", "").strip().lower() == "nearby":
+    from agents.tools.v2.mandi_nearby import get_mandi_prices
+elif _beckn_v2("MANDI"):
     from agents.tools.v2.mandi import get_mandi_prices
 else:
     from agents.tools.mandi import get_mandi_prices
