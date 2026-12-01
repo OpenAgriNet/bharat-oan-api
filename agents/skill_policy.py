@@ -20,7 +20,7 @@ def resolve_selection(catalog: SkillCatalog, agent: str, environment: str | None
         raise ValueError(f'Unknown agent: {agent}')
     config = m.agents[agent]
     available = select(config.enabled_skills, set(m.skills), 'agent skills')
-    available = set(catalog.resolve(available))
+    available = set(catalog.resolve(available, agent))
     if m.environments:
         if environment not in m.environments:
             raise ValueError('Select a known SKILL_ENVIRONMENT when environment restrictions are configured')
@@ -28,15 +28,15 @@ def resolve_selection(catalog: SkillCatalog, agent: str, environment: str | None
         available &= select(env.allowed_skills, set(m.skills), 'environment skills')
         tools = select(env.allowed_tools, catalog.tools, 'environment tools')
         omitted = {name for name in available
-                   if not set(catalog.resolve({name})) <= available
-                   or not catalog.tools_for({name}) <= tools}
+                   if not set(catalog.resolve({name}, agent)) <= available
+                   or not catalog.tools_for({name}, agent) <= tools}
         if omitted:
             logger.warning('Skills unavailable because dependencies or tools are denied: %s', sorted(omitted))
         available -= omitted
     elif environment:
         raise ValueError(f'No environments configured; unknown selection {environment}')
     selected = available if enabled is None else select(enabled, available, 'session skills')
-    selected = set(catalog.resolve(selected))
+    selected = set(catalog.resolve(selected, agent))
     if not selected <= available:
         raise ValueError(f'Session requires denied skills: {sorted(selected - available)}')
     if preloaded is None:
@@ -44,7 +44,7 @@ def resolve_selection(catalog: SkillCatalog, agent: str, environment: str | None
         initial = defaults & selected
     else:
         initial = select(preloaded, selected, 'session preloaded skills')
-    return selected, set(catalog.resolve(initial))
+    return selected, set(catalog.resolve(initial, agent))
 
 
 class SkillState(BaseModel):
@@ -70,7 +70,7 @@ class SkillState(BaseModel):
                                               self.enabled_skills, self.preloaded_skills)
         if self.skip_preload:
             # Keep what other preloaded skills require (resolve adds dependencies back).
-            initial = set(get_catalog().resolve(initial - self.skip_preload))
+            initial = set(get_catalog().resolve(initial - self.skip_preload, self.agent))
         return selected, initial
 
     @property
@@ -80,17 +80,17 @@ class SkillState(BaseModel):
     @property
     def active(self) -> set[str]:
         permitted, initial = self.selection()
-        return set(get_catalog().resolve((initial | self.loaded_skills) & permitted))
+        return set(get_catalog().resolve((initial | self.loaded_skills) & permitted, self.agent))
 
     @property
     def allowed_tools(self) -> set[str]:
         m = get_catalog().manifest
-        return {tool for name in self.permitted for tool in m.skills[name].tools}
+        return {tool for name in self.permitted for tool in get_catalog().skill_tools(name, self.agent)}
 
     @property
     def visible(self) -> set[str]:
         m = get_catalog().manifest
-        return {tool for name in self.active for tool in m.skills[name].tools}
+        return {tool for name in self.active for tool in get_catalog().skill_tools(name, self.agent)}
 
     def restore(self, history: list) -> None:
         permitted = self.permitted
@@ -126,6 +126,6 @@ class SkillState(BaseModel):
         prefix = aliases.get(group, group) + '.'
         loaded_tools = set(tools)
         for name in permitted:
-            bound = set(get_catalog().manifest.skills[name].tools)
+            bound = set(get_catalog().skill_tools(name, self.agent))
             if name.startswith(prefix) and bound and bound <= loaded_tools:
                 self.loaded_skills.add(name)

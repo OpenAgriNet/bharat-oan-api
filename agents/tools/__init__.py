@@ -92,7 +92,11 @@ async def _gemma_schema(ctx, tool_def):
     return replace(tool_def, parameters_json_schema=gemma_compatible(tool_def.parameters_json_schema))
 
 
+# Voice calls only: bound to the feedback.collect skill, which only agents.voice enables.
+from agents.tools.feedback import submit_feedback
+
 TOOLS = [
+    Tool(submit_feedback, takes_ctx=True, strict=False),
     Tool(ffs_send_otp, takes_ctx=True, sequential=True, strict=False, prepare=_gemma_schema),
     Tool(ffs_verify_otp, takes_ctx=True, sequential=True, strict=False, prepare=_gemma_schema),
     Tool(ffs_get_entitlement, takes_ctx=True, sequential=True, strict=False, prepare=_gemma_schema),

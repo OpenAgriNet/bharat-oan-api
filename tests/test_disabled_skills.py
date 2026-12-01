@@ -15,14 +15,16 @@ OFF_TOOLS = {tool for name in OFF for tool in CAT.manifest.skills[name].tools}
 # "FFS" alone is also a scheme code in the scheme catalogue, so match the booking flow's wording instead.
 MENTIONS = re.compile(r'khc|kisan help|agristack|search_advisory|kisan sarathi|ffs purchase|through ffs|'
                       + '|'.join(map(re.escape, OFF_TOOLS)), re.I)
-ON = sorted(set(CAT.manifest.skills) - set(OFF))
+# Chat's skills: voice-only ones (feedback, separate video/Bihar skills...) have no chat text.
+CHAT_SKILLS = set(CAT.manifest.agents['chat'].enabled_skills)
+ON = sorted(CHAT_SKILLS - set(OFF))
 CONTEXT = {'today_date': '12 November 2026', 'crop_season': 'Rabi', 'last_weekday_table': '',
            'vector_scheme_count': 0, 'vector_schemes_block': '', 'khc_service_note': ''}
 
 
 def test_only_the_disabled_skills_are_off():
     state = SkillState(enabled_skills=ON)
-    assert state.permitted == set(CAT.manifest.skills) - set(OFF)
+    assert state.permitted == CHAT_SKILLS - set(OFF)
     assert not state.allowed_tools & OFF_TOOLS
 
 

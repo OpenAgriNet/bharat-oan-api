@@ -159,6 +159,16 @@ def _reply(data_lines: List[str], how: str) -> str:
 
 CITE_SOURCE = ("Cite the Source line above in bold as the source citation, translated but keeping its Issued and "
                "Valid until dates.")
+# Phone calls (deps.channel == "voice"): no lists, markdown or bold source lines; everything is spoken.
+SPOKEN_CITE_SOURCE = ("Say naturally that this is from the India Meteorological Department, keeping its Issued and "
+                      "Valid until dates, spoken in words.")
+SPOKEN = "This is a phone call: speak in the farmer's language, with no lists, markdown, symbols or codes."
+# The offer check runs inside weather and crop-advice answers; on a phone call it must never hold the answer up.
+NOTE_TIMEOUT_SECONDS = float(os.getenv("IMD_NOTE_TIMEOUT_SECONDS", "3"))
+
+
+def _spoken(ctx) -> bool:
+    return getattr(ctx.deps, "channel", "chat") == "voice"
 
 
 def _normalise(name: str) -> str:
@@ -230,20 +240,26 @@ def _regional_text(row: dict, lang: str) -> str:
     return text if [code for code, s in SCRIPTS.items() if s == script] == [lang] else ""
 
 
-def _available_crops(districts: str, data: dict, rows: List[dict], missing: Optional[str] = None) -> str:
+def _available_crops(districts: str, data: dict, rows: List[dict], missing: Optional[str] = None,
+                     spoken: bool = False) -> str:
     data_lines = [f"This bulletin has no advisory for {missing}." if missing else "",
                   f"A current IMD agromet advisory is available for {districts}. It covers:",
                   *(f"- {category}: {', '.join(names)}" for category, names in _by_category(rows).items()),
                   _source_line(data)]
-    how = ((f"Start by saying this bulletin has no advisory for {missing}. " if missing else "")
-           + "Say in one sentence that the advisory is available, then show the list exactly as above: one line per "
-           "category with every item, the category and item names in the farmer's language. " + CITE_SOURCE
+    if spoken:
+        listing = ("Say in one sentence that the advisory is available and what it covers: name the categories and at "
+                   "most five items, in the farmer's language; never read out the whole list. "
+                   + SPOKEN_CITE_SOURCE + " " + SPOKEN)
+    else:
+        listing = ("Say in one sentence that the advisory is available, then show the list exactly as above: one line "
+                   "per category with every item, the category and item names in the farmer's language. " + CITE_SOURCE)
+    how = ((f"Start by saying this bulletin has no advisory for {missing}. " if missing else "") + listing
            + " Your follow-up question asks which one they want; when they choose, call this tool again with it.")
     return _reply(data_lines, how)
 
 
 def _format_advisory(districts: str, data: dict, rows: List[dict], lang: str, others: List[dict],
-                     missing: Optional[str] = None) -> str:
+                     missing: Optional[str] = None, spoken: bool = False) -> str:
     data_lines = [f"This bulletin has no advisory for {missing}." if missing else "",
                   f"IMD District Agromet Advisory for {districts}:"]
     for r in rows:
@@ -257,9 +273,14 @@ def _format_advisory(districts: str, data: dict, rows: List[dict], lang: str, ot
              if _by_category(others) else "Your follow-up question offers nothing else from this advisory.")
     how = ((f"Start by saying this bulletin has no advisory for {missing}. " if missing else "")
            + "Give only this advice, item by item, starting each item with the crop stage shown in its label. "
-           "Translate and simplify the wording, but keep every recommendation: every step, quantity, product, named "
-           "institution or implement, and time-critical wording such as a last date or last sowing window. "
-           + CITE_SOURCE + " " + offer)
+           + ("Translate and simplify the wording into short spoken sentences, but keep every recommendation: every "
+              "step, quantity, product, named institution or implement, and time-critical wording such as a last date "
+              "or last sowing window. Say numbers and dates in words. " + SPOKEN_CITE_SOURCE + " " + SPOKEN
+              if spoken else
+              "Translate and simplify the wording, but keep every recommendation: every step, quantity, product, named "
+              "institution or implement, and time-critical wording such as a last date or last sowing window. "
+              + CITE_SOURCE)
+           + " " + offer)
     return _reply(data_lines, how)
 
 
@@ -316,14 +337,16 @@ async def _point(ctx: RunContext[FarmerContext], place: Optional[str], latitude:
         location, kind = found
         await remember_place(ctx, place, location.latitude, location.longitude, kind)
         if kind == "state":
-            raise _Stop(STATE_ONLY)
+            raise _Stop(SPOKEN_STATE_ONLY if _spoken(ctx) else STATE_ONLY)
         return location.latitude, location.longitude
     lat, lon = await _coords(ctx, latitude, longitude)
     if lat is None or lon is None:
-        raise _Stop("Location not available. Ask the farmer to share their location, or their village or "
+        raise _Stop("Location not available. Ask the farmer for their village or district name and call this tool "
+                    "with it as `place`." if _spoken(ctx) else
+                    "Location not available. Ask the farmer to share their location, or their village or "
                     "district name and call this tool with it as `place`.")
     if await is_state_point(ctx, lat, lon):
-        raise _Stop(STATE_ONLY)
+        raise _Stop(SPOKEN_STATE_ONLY if _spoken(ctx) else STATE_ONLY)
     return lat, lon
 
 
@@ -357,21 +380,23 @@ async def _answer(ctx: RunContext[FarmerContext], data: dict, crop: Optional[str
     if not rows:
         return _reply([f"There is no current IMD agromet advisory for {districts}.",
                        "IMD issues new advisories every Tuesday and Friday."],
-                      "Tell the farmer both facts in their language. Give no Source line, and do not offer to check "
-                      "again later.")
+                      "Tell the farmer both facts in their language. "
+                      + ("Give no source" if _spoken(ctx) else "Give no Source line")
+                      + ", and do not offer to check again later.")
     if not crop:
-        return _available_crops(districts, data, rows)
+        return _available_crops(districts, data, rows, spoken=_spoken(ctx))
 
     chosen, missing, choose = _select(rows, crop)
     if not chosen:
         logger.warning(f"IMD advisory: crop {crop!r} not matched in the bulletin for {districts}")
-        return _available_crops(districts, data, rows, missing=crop)
+        return _available_crops(districts, data, rows, missing=crop, spoken=_spoken(ctx))
     not_found = ", ".join(missing) or None
     if choose:  # a group such as "fish": let the farmer choose
-        return _available_crops(districts, data, chosen, missing=not_found)
+        return _available_crops(districts, data, chosen, missing=not_found, spoken=_spoken(ctx))
     remember(ctx, IMD, mentioned=True)
     others = [r for r in rows if r not in chosen]
-    return _format_advisory(districts, data, chosen, ctx.deps.lang_code or "en", others, not_found)
+    return _format_advisory(districts, data, chosen, ctx.deps.lang_code or "en", others, not_found,
+                            spoken=_spoken(ctx))
 
 
 def _requested(rows: List[dict], crop: str) -> List[str]:
@@ -400,6 +425,7 @@ def _select(rows: List[dict], crop: str) -> Tuple[List[dict], List[str], bool]:
 STATE_ONLY = _reply(["IMD agromet advisories are issued per district, not for a whole state."],
                     "Tell the farmer this; it does not mean there is no advisory. Give no Source line. Your one "
                     "follow-up question asks which district they want; then check that district.")
+SPOKEN_STATE_ONLY = STATE_ONLY.replace("Give no Source line.", "Give no source.")
 NO_MENTION = "\n\n[IMD agromet advisory note] Do not mention or offer the IMD agromet advisory in this answer."
 
 
@@ -416,13 +442,21 @@ async def _offer_line(ctx: RunContext[FarmerContext], lat: float, lon: float, qu
     if not districts or not rows:
         return None
     valid = f"valid until {datetime.date.fromisoformat(data['valid_until']).strftime('%d %b')}"
+    spoken = _spoken(ctx)
     if query is None:
+        if spoken:
+            return (f"Make your one follow-up question say that the India Meteorological Department has a current "
+                    f"agromet advisory for {districts} ({valid}), naming at most three of the items it covers "
+                    f"({_covered(rows)}), and ask which one the farmer wants it for.")
         return (f"End the answer with one line saying that IMD has a current agromet advisory for {districts} "
                 f"covering {_covered(rows)} ({valid}), and asking which one the farmer wants it for.")
     matched = next((r["crop"] for r in rows if _mentioned_in(r, query)), None) or _covered(
         _in_category_named(rows, query))
     if not matched:
         return None
+    if spoken:
+        return (f"Make your one follow-up question ask if the farmer would also like the India Meteorological "
+                f"Department agromet advisory for {matched} ({valid}).")
     return (f"End the answer with one line asking if the farmer would also like the IMD agromet advisory "
             f"for {matched} ({valid}).")
 
@@ -448,7 +482,9 @@ async def agromet_note(
     if await is_state_point(ctx, lat, lon):
         return NO_MENTION
     try:
-        line = await _offer_line(ctx, lat, lon, query)
+        offer = _offer_line(ctx, lat, lon, query)
+        # A phone call cannot wait on the offer check; chat keeps its previous behaviour.
+        line = await (asyncio.wait_for(offer, NOTE_TIMEOUT_SECONDS) if _spoken(ctx) else offer)
     except Exception as exc:  # best effort: a failed check must not break the weather or search answer
         logger.warning(f"IMD advisory check skipped: {exc}")
         return NO_MENTION

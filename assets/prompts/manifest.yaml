@@ -142,6 +142,24 @@ skills:
     prompt_dir: skills/documents/search
     tools:
     - search_documents
+
+  # Voice-only skills (enabled only for agents.voice; their text is in voice/ subfolders).
+  crop.image:
+    prompt_dir: skills/crop/image
+    tools: [analyze_crop_image]
+  videos.search:
+    prompt_dir: skills/videos/search
+    tools: [search_video]
+  schemes.bihar:
+    prompt_dir: skills/schemes/bihar
+    tools: [call_bihar_vistaar_network]
+  status.context:
+    prompt_dir: skills/status/context
+    tools: []
+  feedback.collect:
+    prompt_dir: skills/feedback/collect
+    tools: [submit_feedback]
+
 agents:
   chat:
     prompt_dir: chat
@@ -199,3 +217,47 @@ agents:
     - weather.forecast
     - location.resolve      # required by mandi.prices and weather.forecast
     - agristack.profile     # the AgriStack status line in the user message relies on its tools
+
+  # Sarvam phone calls (app/voice). Same skills folder and same tools as chat; each skill's call text is in
+  # its voice/ subfolder and the voice prompt places skill parts in fixed slots (layout: slots), as in
+  # voice-oan-api. skill_bindings: tools/requires for this agent where they differ from the skill's own.
+  # Languages use Sarvam's codes (od = Odia); tools see "or".
+  voice:
+    prompt_dir: voice
+    prompt_stem: voice
+    skill_variant: voice
+    layout: slots
+    languages: [bn, en, gu, hi, kn, ml, mr, od, pa, ta, te]
+    enabled_skills: [documents.search, crop.advice, videos.search, schemes.information,
+      schemes.bihar, location.resolve, mandi.prices, weather.forecast, status.context,
+      soil_health.status, pm_kisan.status, pm_kisan.grievances, pm_kisan.installments,
+      pmfby.status, pmfby.grievances, fertilizer.recommendations, seeds.availability,
+      smam.status, bihar_schemes.status, aif.status, kcc.status, khc.grievances, feedback.collect,
+      ffs.booking]
+    preloaded_skills: all
+    skill_bindings:
+      documents.search:
+        tools: [search_documents, search_terms]
+      crop.advice:
+        tools: [search_pests_diseases]
+      schemes.information:
+        tools: [search_schemes, call_maha_vistaar_network, call_amul_vistaar_network]
+        requires: []
+      weather.agromet:
+        requires: [location.resolve]
+      soil_health.status:
+        requires: [status.context]
+      pm_kisan.status:
+        requires: [status.context]
+      pm_kisan.grievances:
+        requires: [pm_kisan.status]
+      pmfby.status:
+        requires: [status.context]
+      smam.status:
+        requires: [status.context]
+      bihar_schemes.status:
+        requires: [status.context]
+      aif.status:
+        requires: [status.context]
+      kcc.status:
+        requires: [status.context]

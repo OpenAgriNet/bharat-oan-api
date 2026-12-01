@@ -54,8 +54,16 @@ class TimingAllowOriginMiddleware:
 async def lifespan(app: FastAPI):
     """Lifespan events for startup and shutdown"""
     # Startup
-    token.validate_multi_provider_auth_config()
+    if settings.chat_route_enabled:
+        token.validate_multi_provider_auth_config()
     get_registry().validate()
+    if settings.voice_route_enabled:
+        # voice-oan-api: Langfuse ready before the first call; PydanticAI traces through the same provider.
+        from contextlib import suppress
+        from app.voice.langfuse_client import configure_pydantic_ai_langfuse_tracing, get_langfuse
+        get_langfuse()
+        with suppress(Exception):
+            configure_pydantic_ai_langfuse_tracing()
     print(f"🚀 {settings.app_name} starting up...")
     print(f"📍 Environment: {settings.environment}")
     print(f"🔧 Debug mode: {settings.debug}")
@@ -100,15 +108,30 @@ async def root():
         "api_prefix": settings.api_prefix
     }
 
-# Include all routers with API prefix from settings
-app.include_router(chat.router, prefix=settings.api_prefix)
-app.include_router(transcribe.router, prefix=settings.api_prefix)
-# app.include_router(suggestions.router, prefix=settings.api_prefix)  # Commented out: suggestion agent disabled
-app.include_router(tts.router, prefix=settings.api_prefix)
+if not (settings.chat_route_enabled or settings.voice_route_enabled):
+    raise RuntimeError("Neither CHAT_ROUTE_ENABLED nor VOICE_ROUTE_ENABLED is set: this process would serve nothing")
+
+# Both surfaces: health, Beckn callbacks and the location-resolver callback that the shared tools wait on.
 app.include_router(health.router, prefix=settings.api_prefix)
-app.include_router(file.router, prefix=settings.api_prefix)
-app.include_router(token.router, prefix=settings.api_prefix)
-app.include_router(telemetry.router, prefix=settings.api_prefix)
-app.include_router(image.router, prefix=settings.api_prefix)
 app.include_router(callback.router, prefix=settings.api_prefix)
 app.include_router(resolver_callback.router, prefix=settings.api_prefix)
+
+if settings.chat_route_enabled:
+    app.include_router(chat.router, prefix=settings.api_prefix)
+    app.include_router(transcribe.router, prefix=settings.api_prefix)
+    # app.include_router(suggestions.router, prefix=settings.api_prefix)  # Commented out: suggestion agent disabled
+    app.include_router(tts.router, prefix=settings.api_prefix)
+    app.include_router(file.router, prefix=settings.api_prefix)
+    app.include_router(token.router, prefix=settings.api_prefix)
+    app.include_router(telemetry.router, prefix=settings.api_prefix)
+    app.include_router(image.router, prefix=settings.api_prefix)
+
+if settings.voice_route_enabled:
+    # Sarvam voice calls: POST {api_prefix}/v1/chat/completions. Imported only here, so a chat-only
+    # deployment never loads the voice agent.
+    from app.voice.completion_telemetry import CompletionTelemetryMiddleware  # noqa: E402
+    from app.voice.router import router as voice_router  # noqa: E402
+
+    app.include_router(voice_router, prefix=settings.api_prefix)
+    # Outermost, so it also counts the 500 responses the server generates for errors.
+    app = CompletionTelemetryMiddleware(app, path=f"{settings.api_prefix}{voice_router.prefix}/chat/completions")

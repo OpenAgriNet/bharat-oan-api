@@ -311,7 +311,7 @@ def parse_advisory_response(data: Dict[str, Any]) -> tuple[List[Dict[str, Any]],
 _TRAILING_SOURCE = re.compile(r"\n+Source:[^\n]*\s*$")
 
 
-def format_advisory_results(results: List[Dict[str, Any]], query: str) -> str:
+def format_advisory_results(results: List[Dict[str, Any]], query: str, *, spoken: bool = False) -> str:
     """Readable block per advisory for the agent.
 
     The provider appends "Source: institute, creator" to each text. That line names the
@@ -324,7 +324,8 @@ def format_advisory_results(results: List[Dict[str, Any]], query: str) -> str:
     return (
         "> Advisory Search Results for `" + query + "`\n\n"
         + "\n\n----\n\n".join(blocks)
-        + f"\n\n> Cite as (in bold): **Source: {ADVISORY_SOURCE}**"
+        + (f"\n\n> Cite the source in plain speech: {ADVISORY_SOURCE}." if spoken
+           else f"\n\n> Cite as (in bold): **Source: {ADVISORY_SOURCE}**")
     )
 
 
@@ -397,17 +398,25 @@ def format_location_notes(
     place: Optional[Place] = None,
     named_place: str = "",
     unmatched: bool = False,
+    spoken: bool = False,
 ) -> List[str]:
     """Lines telling the agent how each advisory relates to the farmer's place, and what to say about it."""
     place = place or Place()
     opening = location_opening(results, place, named_place, unmatched)
     if not opening:
         return []
-    lines = [
-        "> Open your answer with this one sentence as the very first line (translate it to the farmer's language, "
-        f"keep the places exactly as written): \"{opening}\" Then give the advice. Give only what the advisory text "
-        "above says; do not add steps or details from your own knowledge."
-    ]
+    if spoken:
+        lines = [
+            f'> Briefly explain this location relevance in the locked call language: "{opening}" '
+            'Then answer from this advisory and other relevant retrieved tool results, attributing each '
+            'source correctly. Do not add steps or details from your own knowledge.'
+        ]
+    else:
+        lines = [
+            "> Open your answer with this one sentence as the very first line (translate it to the farmer's language, "
+            f"keep the places exactly as written): \"{opening}\" Then give the advice. Give only what the advisory text "
+            "above says; do not add steps or details from your own knowledge."
+        ]
     if not any(not r.get("location_national", True) for r in results):
         return lines
     for result in results:
@@ -430,6 +439,7 @@ def format_search_notes(
     location: str = "",
     place: Optional[Place] = None,
     results: Optional[List[Dict[str, Any]]] = None,
+    spoken: bool = False,
 ) -> str:
     """Notes for the agent about how the search was applied, with what to tell the farmer."""
     day_range = str(search_ctx.get("has_day_range") or "").strip().lower() == "true"
@@ -441,7 +451,7 @@ def format_search_notes(
     place = place or Place()
     unmatched = bool(location) and not place.known
     lines.extend(
-        format_location_notes(results or [], place, location if unmatched else "", unmatched=unmatched)
+        format_location_notes(results or [], place, location if unmatched else "", unmatched=unmatched, spoken=spoken)
     )
     if days_after_sowing is not None and (not day_range or not days_matched):
         lines.append(
@@ -777,7 +787,9 @@ async def search_advisory(
         _note_question(ctx, "their place (state or district)", crop_hint)
         return format_location_question(query, restate)
     _note_question(ctx, None, None)
-    return _answer(season_ok, search_ctx, query, limit, days, named_place, place)
+    return _answer(season_ok, search_ctx, query, limit, days, named_place, place,
+                   voice_language=getattr(ctx.deps, "lang_code", None)
+                   if getattr(ctx.deps, "channel", None) == "voice" else None)
 
 
 def _answer(
@@ -788,10 +800,22 @@ def _answer(
     days: Optional[int],
     location: str,
     place: Optional[Place] = None,
+    *, voice_language: Optional[str] = None,
 ) -> str:
     top = _top_results(results, limit)
     return (
-        format_advisory_results(top, query)
+        format_advisory_results(top, query, spoken=voice_language is not None)
         + "\n\n"
-        + format_search_notes(search_ctx, days, location=location, place=place, results=top)
+        + format_search_notes(search_ctx, days, location=location, place=place, results=top,
+                              spoken=voice_language is not None)
+        + (_voice_response_note(voice_language) if voice_language is not None else "")
     )
+
+
+def _voice_response_note(language: str) -> str:
+    from langcodes import Language
+    name = Language.get(language).display_name('en')
+    return (f'\n\n> Voice response format: The application locked this call to {name} ({language}). '
+            'Give the advisory, questions and source attribution in that language as plain spoken text. '
+            'The formatting of the retrieved evidence is not the response format. Keep the entire answer, '
+            'including location caveats, source attribution and any follow-up, within the voice sentence limit.')

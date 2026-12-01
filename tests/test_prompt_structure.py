@@ -21,12 +21,14 @@ def test_inventory_and_language_coverage():
     expected = {}
     for agent, config in cat.manifest.agents.items():
         # Every catalogued skill keeps its translations, even when bh-main leaves it out of enabled_skills.
-        roots = set(cat.manifest.skills)
-        names = cat.resolve(roots)
+        # Chat has no text for the voice-only skills (enabled only for agents.voice).
+        voice_only = {n for n, s in cat.manifest.skills.items() if not any(cat.path(s.prompt_dir).glob('*.md'))}
+        roots = set(cat.manifest.skills) - (voice_only if not config.skill_variant else set())
+        names = cat.resolve(roots, agent)
         for name in names:
             folder = cat.path(cat.manifest.skills[name].prompt_dir)
             stem = folder.name
-            variant = config.skill_variants.get(name)
+            variant = config.skill_variants.get(name) or config.skill_variant
             if variant:
                 folder /= variant
             for language in config.languages:

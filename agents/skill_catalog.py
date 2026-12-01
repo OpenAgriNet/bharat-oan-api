@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 from typing import Literal
 
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, nodes
 from pydantic import BaseModel, ConfigDict, Field
 import yaml
 
@@ -39,12 +39,27 @@ class Skill(Definition):
     requires: list[str] = Field(default_factory=list)
 
 
+class Binding(Definition):
+    """An agent's own tools/requires for a skill, where they differ from the skill definition."""
+    tools: list[str] | None = None
+    requires: list[str] | None = None
+
+
 class AgentConfig(Definition):
     prompt_dir: str
+    # Global prompt file: {prompt_dir}/{prompt_stem}_{language}.md
+    prompt_stem: str = 'agrinet'
     languages: list[str]
     enabled_skills: Selection = 'all'
     preloaded_skills: Selection = 'all'
     skill_variants: dict[str, str] = Field(default_factory=dict)
+    # Subfolder of every skill folder holding this agent's own skill text (e.g. voice/), so channels keep separate
+    # wording in the same skills tree. skill_variants still wins for a single skill.
+    skill_variant: str | None = None
+    # sections: global prompt + one "## Skill" section per active skill + catalog (chat).
+    # slots: the global prompt places each skill's {% block %} parts with skill_part(skill, part) (voice-oan-api).
+    layout: Literal['sections', 'slots'] = 'sections'
+    skill_bindings: dict[str, Binding] = Field(default_factory=dict)
 
 
 class EnvironmentConfig(Definition):
@@ -81,9 +96,19 @@ class SkillCatalog:
 
     @property
     def tools(self) -> set[str]:
-        return {name for skill in self.manifest.skills.values() for name in skill.tools}
+        bound = [skill.tools for skill in self.manifest.skills.values()]
+        bound += [b.tools for a in self.manifest.agents.values() for b in a.skill_bindings.values() if b.tools]
+        return {name for tools in bound for name in tools}
 
-    def resolve(self, skills: set[str]) -> list[str]:
+    def skill_tools(self, name: str, agent: str = 'chat') -> list[str]:
+        binding = self.manifest.agents[agent].skill_bindings.get(name) if agent in self.manifest.agents else None
+        return binding.tools if binding and binding.tools is not None else self.manifest.skills[name].tools
+
+    def skill_requires(self, name: str, agent: str = 'chat') -> list[str]:
+        binding = self.manifest.agents[agent].skill_bindings.get(name) if agent in self.manifest.agents else None
+        return binding.requires if binding and binding.requires is not None else self.manifest.skills[name].requires
+
+    def resolve(self, skills: set[str], agent: str = 'chat') -> list[str]:
         """Expand dependencies in stable order, once each, before their consumers."""
         result, visiting, visited = [], [], set()
 
@@ -95,7 +120,7 @@ class SkillCatalog:
             if name in visited:
                 return
             visiting.append(name)
-            for dependency in self.manifest.skills[name].requires:
+            for dependency in self.skill_requires(name, agent):
                 visit(dependency)
             visiting.pop()
             visited.add(name)
@@ -109,8 +134,22 @@ class SkillCatalog:
                 visit(name)
         return result
 
-    def tools_for(self, skills: set[str]) -> set[str]:
-        return {tool for name in self.resolve(skills) for tool in self.manifest.skills[name].tools}
+    @lru_cache(maxsize=8)
+    def agent_skills(self, agent: str = 'chat') -> frozenset[str]:
+        """Skills that have text for this agent (a voice-only skill has no chat text, and the reverse)."""
+        config = self.manifest.agents[agent]
+        found = set()
+        for name, skill in self.manifest.skills.items():
+            folder = self.path(skill.prompt_dir)
+            variant = config.skill_variants.get(name) or config.skill_variant
+            if variant:
+                folder = folder / variant
+            if (folder / f'{Path(skill.prompt_dir).name}_{config.languages[0]}.md').is_file():
+                found.add(name)
+        return frozenset(found)
+
+    def tools_for(self, skills: set[str], agent: str = 'chat') -> set[str]:
+        return {tool for name in self.resolve(skills, agent) for tool in self.skill_tools(name, agent)}
 
     def path(self, relative: str) -> Path:
         path = (self.root / relative).resolve()
@@ -129,7 +168,7 @@ class SkillCatalog:
             raise ValueError(f'Unsupported language {language!r} for {agent}')
         folder = self.path(self.manifest.skills[skill_id].prompt_dir)
         stem = folder.name
-        variant = config.skill_variants.get(skill_id)
+        variant = config.skill_variants.get(skill_id) or config.skill_variant
         if variant:
             folder = self.path(str(folder.relative_to(self.root) / variant))
         text = (folder / f'{stem}_{language}.md').read_text()
@@ -156,6 +195,10 @@ class SkillCatalog:
         one-line translated summaries made the model ask instead of loading (combined eval 2026-11-23: load_skill
         calls English 44, Hindi 39, Marathi 30, Gujarati 29; soil health and PMFBY never loaded in Marathi).
         """
+        if self.manifest.agents[agent].layout == 'slots':
+            # voice-oan-api: the localized one-line summary of the agent's own skill file.
+            metadata, _ = self.front_matter(skill_id, language, agent)
+            return self.env.from_string(metadata['summary']).render(**context)
         metadata, _ = self.front_matter(skill_id, 'en', agent)
         render = lambda text: ' '.join(self.env.from_string(text).render(**context).split())
         parts = [render(metadata['summary'])]
@@ -165,20 +208,64 @@ class SkillCatalog:
             parts.append('Examples: ' + ', '.join(f'"{render(t)}"' for t in metadata['examples']) + '.')
         if metadata.get('not_for'):
             parts.append('Not for: ' + '; '.join(render(t) for t in metadata['not_for']) + '.')
-        tools = self.manifest.skills[skill_id].tools
+        tools = self.skill_tools(skill_id, agent)
         if tools:
             parts.append('Tools: ' + ', '.join(tools) + '.')
         return ' '.join(parts)
 
     def render_skill(self, skill_id: str, language: str, context: dict, agent: str = 'chat') -> str:
-        _, body = self.document(skill_id, language, agent)
-        return self.env.from_string(body).render(**context)
+        return self.template(skill_id, language, agent).render(**context)
 
-    def render_global(self, language: str, context: dict, agent: str = 'chat') -> str:
+    @lru_cache(maxsize=1024)
+    def template(self, skill_id: str, language: str, agent: str = 'chat'):
+        _, body = self.document(skill_id, language, agent)
+        return self.env.from_string(body)
+
+    def render_part(self, skill_id: str, part: str, language: str, context: dict, agent: str = 'chat') -> str:
+        """One {% block %} of a skill file, for a prompt that places skill parts itself (layout: slots)."""
+        template = self.template(skill_id, language, agent)
+        return ''.join(template.blocks[part](template.new_context(context)))
+
+    def global_path(self, language: str, agent: str = 'chat') -> str:
         config = self.manifest.agents[agent]
         if language not in config.languages:
             raise ValueError(f'Unsupported language {language!r} for {agent}')
-        return self.env.get_template(f'{config.prompt_dir}/agrinet_{language}.md').render(**context)
+        return f'{config.prompt_dir}/{config.prompt_stem}_{language}.md'
+
+    def render_global(self, language: str, context: dict, agent: str = 'chat',
+                      active: set[str] | None = None) -> str:
+        config = self.manifest.agents[agent]
+        path = self.global_path(language, agent)
+        if config.layout == 'sections':
+            return self.env.get_template(path).render(**context)
+        # slots (voice-oan-api): the global prompt pulls each active skill's parts into fixed positions.
+        if active is None:
+            enabled = select(config.enabled_skills, set(self.manifest.skills), 'agent skills')
+            active = set(self.resolve(enabled, agent))
+        context = {'enabled_skills': active, **context}
+
+        def skill_part(skill_id, part):
+            if skill_id not in active:
+                return ''
+            return self.render_part(skill_id, part, language, context, agent)
+        result = self.env.get_template(path).render(**{**context, 'skill_part': skill_part})
+        positioned = {skill for skill, _ in self.layout_parts(path)}
+        # Skills without a slot in the global prompt are appended whole.
+        for skill in self.manifest.skills:
+            if skill not in positioned and skill in active:
+                result += '\n\n' + self.render_skill(skill, language, context, agent)
+        return result
+
+    @lru_cache(maxsize=64)
+    def layout_parts(self, path: str) -> tuple[tuple[str, str], ...]:
+        parts = []
+        for call in self.env.parse(self.path(path).read_text()).find_all(nodes.Call):
+            if not isinstance(call.node, nodes.Name) or call.node.name != 'skill_part':
+                continue
+            if len(call.args) != 2 or not all(isinstance(arg, nodes.Const) for arg in call.args):
+                raise ValueError(f'Expected literal skill ID and part: {path}')
+            parts.append(tuple(arg.value for arg in call.args))
+        return tuple(parts)
 
     def validate(self) -> None:
         m = self.manifest
@@ -207,7 +294,10 @@ class SkillCatalog:
 
     def _validate_agent(self, agent: str, config: AgentConfig) -> None:
         roots = select(config.enabled_skills, set(self.manifest.skills), 'agent skills')
-        enabled = set(self.resolve(roots))
+        unknown = set(config.skill_bindings) - set(self.manifest.skills)
+        if unknown:
+            raise ValueError(f'Binding for unknown skills: {agent}: {sorted(unknown)}')
+        enabled = set(self.resolve(roots, agent))
         if config.preloaded_skills != 'all':
             # A preloaded skill must exist; it loads only where it is also enabled (e.g. off in bh-main).
             select(config.preloaded_skills, set(self.manifest.skills), 'preloaded skills')
@@ -215,7 +305,7 @@ class SkillCatalog:
             raise ValueError(f'Variant selected for unavailable skill: {agent}')
         if not config.languages or len(config.languages) != len(set(config.languages)):
             raise ValueError(f'Invalid languages: {agent}')
-        for variant in config.skill_variants.values():
+        for variant in [*config.skill_variants.values(), *([config.skill_variant] if config.skill_variant else [])]:
             if not re.fullmatch(r'[a-z][a-z0-9_]*', variant):
                 raise ValueError(f'Invalid variant: {variant}')
         self._validate_language_assets(agent, config, enabled)
@@ -224,10 +314,29 @@ class SkillCatalog:
         for language in config.languages:
             if not re.fullmatch('[a-z]{2,3}', language):
                 raise ValueError(f'Invalid language: {language}')
-            if not self.path(f'{config.prompt_dir}/agrinet_{language}.md').is_file():
+            path = self.global_path(language, agent)
+            if not self.path(path).is_file():
                 raise ValueError(f'Missing global prompt: {agent}/{language}')
             for skill_id in enabled:
                 self.document(skill_id, language, agent)
+            if config.layout == 'slots':
+                self._validate_parts(path, language, agent, enabled)
+
+    def _validate_parts(self, path: str, language: str, agent: str, enabled: set[str]) -> None:
+        """Every slot names an existing part, once; a placed skill has all its parts placed."""
+        used = set()
+        for skill, part in self.layout_parts(path):
+            if skill not in self.manifest.skills:
+                raise ValueError(f'Unknown skill in prompt slots: {skill}/{language}')
+            if skill not in enabled:
+                continue
+            if (skill, part) in used or part not in self.template(skill, language, agent).blocks:
+                raise ValueError(f'Duplicate or missing skill part: {skill}/{part}/{language}')
+            used.add((skill, part))
+        for skill in {name for name, _ in used}:
+            for part in self.template(skill, language, agent).blocks:
+                if (skill, part) not in used:
+                    raise ValueError(f'Skill part omitted from prompt: {skill}/{part}/{language}')
 
     def _validate_environment(self, name: str, config: EnvironmentConfig) -> None:
         allowed = select(config.allowed_skills, set(self.manifest.skills), 'environment skills')
