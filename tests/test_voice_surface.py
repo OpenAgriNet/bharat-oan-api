@@ -2,7 +2,9 @@
 
 All model responses are scripted (FunctionModel); no network, Redis or Gemma.
 """
+import atexit
 import hashlib
+import shutil
 import json
 import os
 import subprocess
@@ -25,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Self-contained: an ephemeral JWT key pair and placeholder model settings (never contacted).
 _PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 _KEY_DIR = Path(tempfile.mkdtemp(prefix='voice-surface-test-'))
+atexit.register(shutil.rmtree, _KEY_DIR, ignore_errors=True)
 (_KEY_DIR / 'public.pem').write_bytes(_PRIVATE_KEY.public_key().public_bytes(
     serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
 TEST_ENV = {
@@ -287,7 +290,6 @@ def test_signed_bearer_token_is_accepted_when_voice_auth_is_on(call, monkeypatch
     ({}, True),
 ])
 def test_voice_auth_switch_reads_voice_oan_apis_name_too(monkeypatch, env, expected):
-    from app.config import Settings
     for name in ('AUTH_ENABLED', 'VOICE_AUTH_ENABLED'):
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
@@ -295,6 +297,7 @@ def test_voice_auth_switch_reads_voice_oan_apis_name_too(monkeypatch, env, expec
     code = 'from app.config import settings; print(settings.voice_auth_enabled)'
     result = subprocess.run([sys.executable, '-c', code], cwd=ROOT, env={**os.environ, **TEST_ENV}, capture_output=True,
                             text=True, timeout=60)
+    assert result.returncode == 0, result.stderr[-2000:]
     assert result.stdout.strip().splitlines()[-1] == str(expected)
 
 
