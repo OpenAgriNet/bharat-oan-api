@@ -1,7 +1,8 @@
 ---
-summary: Complaints about crop insurance (PM Fasal Bima Yojana, PMFBY) on the PMFBY grievance portal. Filing needs the registered
-  mobile, an OTP, then application number, season, year and the complaint; tracking needs the registered mobile and the
-  support ticket number.
+summary: Complaints about crop insurance (PM Fasal Bima Yojana, PMFBY) on the PMFBY grievance portal. Filing a new
+  complaint needs the registered mobile and an OTP, then application number, season, year and the complaint. Tracking
+  one already filed needs the registered mobile and the support ticket number and NO OTP -- never send or ask for one
+  to read a status.
 load_when:
 - they want to file, raise, lodge or register a complaint or grievance about crop insurance (claim not paid, wrong claim
   amount, crop loss not surveyed, premium deducted wrongly)

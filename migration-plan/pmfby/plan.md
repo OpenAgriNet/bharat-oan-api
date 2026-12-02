@@ -338,13 +338,12 @@ worked on now.
 
 ### Blocking the end-to-end run
 
-1. **The real PMFBY base URL and login URL.** Not in either repo — the only
-   committed value is `https://example.invalid` in
-   `charts/registry-seed/ci/lint-values.yaml`. Ask whoever deployed
-   `feat/137-per-environment-config` for the registry-seed values file.
-   Staging if there is one. Until these arrive
-   `make register-provider PROVIDER=pmfby` refuses, by design, and the local
-   registry holds an unreachable placeholder host.
+1. ~~**The real PMFBY base URL and login URL.**~~ **Answered 2026-12-02.**
+   Dev is `https://pmfbydemo.amnex.co.in`, production `https://pmfby.gov.in`,
+   both in `credentials/PMFBY/{dev,prod}/.env`, neither in any repo. There are
+   TWO login URLs, not one — see item 6, which is what item 1 was really
+   hiding. Dev is enough for everything that can be tested at all: insurance
+   `init` is verified against it end to end.
 2. **Reissue `PMFBY_ACCESS_UID` / `PMFBY_ACCESS_PWD`.** The password was
    pasted in plain text into a chat thread on 2026-11-20. Ask PMFBY for a new
    pair before the credentials are used for anything that writes — filing a
@@ -361,6 +360,98 @@ worked on now.
    The file carries all four grievance tools and moved to `Grievance/v0.2` on
    2026-11-25. The caveat in item 3 stands: the response shapes it reads are
    the mock's.
+
+### Found 2026-12-02, testing against the real provider
+
+6. ~~**PMFBY runs two logins, and a capability can only hold one
+   credential.**~~ **Fixed 2026-12-02.** The NIC endpoints
+   (`/api/v1/services/nic/*`) do not take the FGMS login: they want
+   `/api/v2/external/service/login` (mobile + password, `otp` as a JSON
+   **number** -- quoted it returns 200 with no token), the token in a header
+   named `token`, and `PMFBY_OTP_PASSWORD` beside it. Sent as FGMS they answer
+   `403 unauthorised request`. Confirmed independently by PMFBY on the same
+   day.
+
+   Insurance took its own profile on the binding (ADR-0006). Grievance could
+   not: `init`/`confirm` are NIC while `support`/`status` are FGMS, in one
+   capability, and auth was keyed `provider|capability` with no action scope.
+   `HostedElsewhere` was no help -- `serve.go` is explicit that it swaps the
+   host and keeps the credential.
+
+   Closed by `credentialFrom` (beckn-onix `274105e3`), the mirror of
+   `HostedElsewhere`: it names, per action, the binding whose credential that
+   action sends, and swaps nothing else. Grievance borrows the insurance
+   binding's NIC profile for `init` and `confirm` only.
+
+   Two further faults surfaced behind it, both fixed:
+
+   - `grievance/confirm.yaml` gated success on `data.farmerID`, which
+     `verifyMobile` never sends, so no session could be captured and every
+     filing was refused. The filing call never wanted the id; the gate now
+     holds `data.verified` (network-specs `ce56b4b`).
+   - `asText` rendered only strings and numbers, so that boolean flag came
+     back empty and the session was still dropped. `false` is deliberately
+     still not rendered -- `keepSession` runs before the response mapping, so
+     a refusal reaches it, and a non-empty `"false"` would let an unverified
+     farmer file against another farmer's mobile (beckn-onix `6a4ac98b`).
+
+   Verified end to end through the local chat UI against
+   `pmfbydemo.amnex.co.in`: `getOtp` 200, `verifyMobile` 200 with the session
+   held, `AddKRPHNCIPGrievenceSupportTicket` 200 -- refused by PMFBY on the
+   application number, which is its own validation and as far as a made-up
+   number can go. **A filing PMFBY ACCEPTS is still untested**: the credential
+   file carries a mobile, season and year for this farmer but no application
+   number. That is the one thing grievance still owes.
+
+7. **Policy and claim status need a fourth call we never specified, and it is
+   down on dev.** An earlier note here said these paths were unrouted. That was
+   wrong and is corrected: `/api/v1/policy/policy/farmerpolicylist` and
+   `/api/v1/claims/claims/claimSearchReport` are **GET with query parameters**,
+   not POST. `Cannot POST` was Express reporting the method, not a missing
+   route. Both answer JSON on dev once called correctly.
+
+   What they need is `farmerID`, a 36-character GUID — the provider says so
+   outright: *"expected value of farmerID should be greater than equal to 36"*.
+   `verifyMobile` does **not** return it. Our `confirm` mapping reads
+   `data.farmerID` and PMFBY answers `{"status":true,"data":{"verified":true}}`
+   in 51 bytes, so the session is never captured and both reads are refused
+   before PMFBY is dialled. Verified 2026-12-02 with a real OTP: the code was
+   accepted, `$isVerified` was true, and the farmer id was simply absent.
+
+   The id comes from a call that is in neither our spec nor our mappings:
+   `GET /api/v1/services/services/farmerMobileExists?mobile=&authToken=`,
+   authenticated by `PMFBY_AUTH_TOKEN` **as a query parameter** — no token
+   header, a third credential style on the same provider — returning
+   `data.result.farmerID`
+   (`bharat-provider-backend/src/services/pmfby/pmfby.service.ts:88-111`).
+   That is what `PMFBY_AUTH_TOKEN` in the credential files is for; nothing
+   else uses it.
+
+   So the insurance flow is five calls, not four: login, getOtp, verifyMobile,
+   **farmerMobileExists**, then the read. Specifying it needs a decision —
+   either a `followUpPath` on `confirm` the way PM-KISAN chains
+   `/ChatbotBeneficiaryStatus`, or a declared operation — plus a third auth
+   style on a provider that already carries two.
+
+   **Still untestable, but now for a provider-side reason.** On dev
+   `farmerMobileExists` returns `504 upstream request timeout`, three attempts
+   at 120s. On production the same call answers `200` in a second — but with
+   `{"status":true,"data":{"output":0}}`, meaning the mobile is unknown there,
+   because that farmer is staging-only. So: dev has the data and a broken
+   endpoint; prod has a working endpoint and not this farmer. Ask PMFBY to
+   bring the dev endpoint up, or for a production test farmer.
+
+8. **The `.env` mobile is the service account, not the farmer.** `PMFBY_MOBILE`
+   authenticates the NIC login; the farmer whose policy is read is a separate
+   identity and is only in `credentials/dev-bv-credentials.md` (the mobile there,
+   Kharif 2025, which covers both policy and claim). Nothing in either `.env`
+   says so, and reading the `.env` alone sends the farmer's OTP to the service
+   account — a wrong-person verification that still returns 200. Write the
+   split down in `real-provider-deployment.md` before anyone else wires PMFBY.
+
+   Related: PMFBY answers "OTP sent successfully" for an unregistered mobile
+   (verified with 9999999999). That is deliberate — it refuses to disclose who
+   is registered — so "no such farmer" cannot be detected at `init`.
 
 ### Deferred by decision
 

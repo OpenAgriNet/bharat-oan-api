@@ -22,9 +22,26 @@ else -- a decryption failure, an outage, a provider that holds no record.
 | PM-KISAN | `GRIEVANCE_KEY_2` | `PMKISAN_GRIEVANCE_IV` |
 | PM-KISAN | `PM_KISSAN_TOKEN` | `PMKISAN_OTP_TOKEN` |
 | PM-KISAN | `PMKISAN_GRIEVANCE_TOKEN` | `PMKISAN_SERVICE_TOKEN` |
+| PMFBY | `PMFBY_APP_ACCESS_UID` | `PMFBY_ACCESS_UID` |
+| PMFBY | `PMFBY_APP_ACCESS_PWD` | `PMFBY_ACCESS_PWD` |
+| PMFBY | -- (no token URL in the file) | `PMFBY_TOKEN_URL` = `PMFBY_BASE_URL` + `/krphapi/FGMS/NICUsersLogin` |
+| PMFBY | -- (no token URL in the file) | `PMFBY_NIC_TOKEN_URL` = `PMFBY_BASE_URL` + `/api/v2/external/service/login` |
+| PMFBY | `PMFBY_MOBILE`, `PMFBY_PASSWORD`, `PMFBY_OTP_PASSWORD` | same names, but see the warning below |
 | AIF | -- | `AIF_API_KEY`, `AIF_BASE_URL` (already match) |
 
 AIF is the only one whose file matches.
+
+**PMFBY needs two logins, and its `.env` looks like it needs one.** The
+`ACCESS_UID`/`ACCESS_PWD` pair is the FGMS login and serves grievance
+`support` and `status`. Everything under `/api/v1/services/nic/*` — every OTP,
+and policy and claim — takes the other login instead, and answers `403
+unauthorised request` to the first one. Both token URLs have to be derived;
+neither is in the file.
+
+**`PMFBY_MOBILE` is the service account, not the farmer.** It authenticates
+the NIC login. The farmer whose policy is read is a different person, supplied
+per request. Wiring the two together sends the farmer's OTP to the service
+account, and PMFBY answers 200 either way, so nothing surfaces the mistake.
 
 ## What each side needs
 
@@ -33,6 +50,9 @@ AIF is the only one whose file matches.
 - AIF: `AIF_API_KEY`
 - KCC: `KCC_ENCRYPTION_KEY`, `KCC_ENCRYPTION_IV`, `KCC_USER_ID`, `KCC_PASSWORD`
 - PM-KISAN: `PMKISAN_GRIEVANCE_KEY`, `PMKISAN_GRIEVANCE_IV`, `PMKISAN_OTP_TOKEN`, `PMKISAN_SERVICE_TOKEN`
+- PMFBY: `PMFBY_ACCESS_UID`, `PMFBY_ACCESS_PWD` (FGMS) and `PMFBY_MOBILE`,
+  `PMFBY_PASSWORD`, `PMFBY_OTP_PASSWORD` (NIC). All five, or half of PMFBY
+  answers 403
 
 `KCC_ENCRYPTION_IV` is new as of 2026-12-01 and is the fix for KCC's sealed
 bodies. A deployment that omits it fails every KCC call with "Unable to
@@ -40,7 +60,8 @@ decrypting payload", which the farmer sees as an outage.
 
 **`register-provider` reads at registration time**, and writes the base URL
 into the registry rather than any file: `*_BASE_URL`, `KCC_TOKEN_URL`,
-`KCC_ENTITY_TYPE`, `PMKISAN_CHATBOT_BASE_URL`, `PMKISAN_GRIEVANCE_BASE_URL`.
+`KCC_ENTITY_TYPE`, `PMKISAN_CHATBOT_BASE_URL`, `PMKISAN_GRIEVANCE_BASE_URL`,
+`PMFBY_TOKEN_URL`, `PMFBY_NIC_TOKEN_URL`.
 
 ## Order
 
