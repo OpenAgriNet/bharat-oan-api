@@ -422,8 +422,13 @@ async def pmfby_grievance_status(
 ) -> str:
     """Check PMFBY grievance status for an existing support ticket.
 
-    Ask the farmer for their registered mobile number and grievance support ticket number,
-    then call this tool. No OTP is required for status lookup.
+    **No OTP. Do not send one, do not ask for one, do not verify one.** This
+    reads a ticket the farmer already holds and the provider asks for nothing
+    else. Needing only the mobile and the ticket number is what separates
+    tracking from filing, which does need an OTP and is a different tool.
+
+    Ask the farmer for their registered mobile number and grievance support
+    ticket number, then call this tool with both.
 
     Args:
         phone_number: Mobile number registered with PMFBY (10 digits).
