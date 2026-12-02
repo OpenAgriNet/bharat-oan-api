@@ -23,6 +23,8 @@ class FarmerContext(BaseModel):
         **Moderation Compliance:** "Valid Agricultural (This is a valid agricultural question.)"
     """
     skills: SkillState = Field(default_factory=SkillState)
+    # Which surface serves this turn: chat (web/app) or voice (a Sarvam phone call, app/voice).
+    channel: Literal["chat", "voice"] = "chat"
     # Sections saved by tools (app.services.session_state); tools update it through remember().
     session_state: dict[str, dict[str, Any]] = Field(default_factory=dict, exclude=True)
     session_state_changed: set[str] = Field(default_factory=set, exclude=True)
@@ -53,6 +55,15 @@ class FarmerContext(BaseModel):
     npss_source_owner: Optional[str] = Field(default=None, description="Official NPSS source owner.")
     npss_source_url: Optional[str] = Field(default=None, description="Official NPSS source URL.")
     npss_raw_result: Optional[dict[str, Any]] = Field(default=None, description="Raw NPSS API result for this turn.")
+
+    # Voice calls only.
+    user_id: str = Field(default="", description="Caller's user ID (X-User-ID).")
+    language_code: str = Field(default="", description="The call's language as Sarvam sends it (od = Odia).")
+    ffs_context: dict[str, Any] = Field(default_factory=dict, exclude=True,
+                                        description="What the model sees of the FFS session on a call.")
+    end_interaction: bool = Field(default=False, description="Set by submit_feedback when the call is closing.")
+    feedback_prompt_seen: bool = Field(
+        default=False, description="True only when the previous assistant turn explicitly asked for feedback.")
 
     def update_moderation_str(self, moderation_str: str):
         """Update the moderation result of the user's question."""
@@ -127,6 +138,13 @@ class FarmerContext(BaseModel):
 
     def get_user_message(self):
         """Get the user message for the agrinet agent."""
+        if self.channel == "voice":
+            # voice-oan-api: the transcript, plus the FFS workflow snapshot while a booking is in progress
+            # (stripped again from saved history, app/voice/history.py).
+            message = self._query_string()
+            if self.ffs_context:
+                message += "\n**FFS workflow:** " + str(self.ffs_context)
+            return message
         strings = [
             self._query_string(),
             self._language_string(),

@@ -177,7 +177,7 @@ def test_agent_variants_replace_both_summary_and_body(tmp_path):
                                 'languages': ['en'], 'skill_variants': {'mandi.prices': 'voice'},
                                 'preloaded_skills': 'all'}
         folder = root / 'skills/mandi/prices/voice'
-        folder.mkdir()
+        folder.mkdir(exist_ok=True)
         (folder / 'prices_en.md').write_text('---\nsummary: Spoken mandi prices\n---\nVoice instructions only\n')
     cat = temporary_catalog(tmp_path, change)
     assert cat.document('mandi.prices', 'en', 'voice') == ('Spoken mandi prices', 'Voice instructions only\n')

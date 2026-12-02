@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     # Master Catalog snapshot key (unprefixed, written by docs-pipeline). When set,
     # this exact Redis key is read; otherwise it defaults to master-catalog:<tier>:snapshot.
     master_catalog_redis_key: str = os.getenv("MASTER_CATALOG_REDIS_KEY", "")
+    # Optional separate Redis for the docs-pipeline scheme catalogue (as in voice-oan-api); empty = the main Redis.
+    master_catalog_redis_host: str = os.getenv("MASTER_CATALOG_REDIS_HOST", "")
+    master_catalog_redis_port: str = os.getenv("MASTER_CATALOG_REDIS_PORT", "")
+    master_catalog_redis_db: str = os.getenv("MASTER_CATALOG_REDIS_DB", "")
+    master_catalog_redis_password: str = os.getenv("MASTER_CATALOG_REDIS_PASSWORD", "")
 
     # Turns whose tool calls/results are resent to the model. Empty = all kept turns (bh-dev behaviour);
     # 0 = none (question/answer text + session state only).
@@ -109,6 +114,22 @@ class Settings(BaseSettings):
     telemetry_auth_token: Optional[str] = os.getenv("TELEMETRY_AUTH_TOKEN")
     telemetry_auth_key: Optional[str] = os.getenv("TELEMETRY_AUTH_KEY")
     telemetry_auth_secret: Optional[str] = os.getenv("TELEMETRY_AUTH_SECRET")
+    # Which surfaces this process serves. One image; prod runs chat and voice as separate deployments, so each
+    # deployment sets its own env (voice: DEFAULT_API_TIMEOUT=20, DEFAULT_API_READ_TIMEOUT=30 as in voice-oan-api).
+    chat_route_enabled: bool = os.getenv("CHAT_ROUTE_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
+    voice_route_enabled: bool = os.getenv("VOICE_ROUTE_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
+    # Voice (Sarvam calls, POST /v1/chat/completions; app/voice)
+    # false = Sarvam may call without a bearer token; a token that is sent is still verified.
+    # AUTH_ENABLED is voice-oan-api's name for the same switch; either works.
+    voice_auth_enabled: bool = (os.getenv("VOICE_AUTH_ENABLED") or os.getenv("AUTH_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
+    # First turn: speak the hold message before the answer.
+    voice_hold_message_enabled: bool = os.getenv("VOICE_HOLD_MESSAGE_ENABLED", "true").lower() in ("true", "1", "yes")
+    # Any turn: speak the delay message if no answer has started after this many seconds.
+    voice_delay_message_enabled: bool = os.getenv("VOICE_DELAY_MESSAGE_ENABLED", "true").lower() in ("true", "1", "yes")
+    voice_delay_message_after_seconds: float = float(os.getenv("VOICE_DELAY_MESSAGE_AFTER_SECONDS", "6.0"))
+    # How long a call's history is kept in Redis (voice-oan-api: 1 hour).
+    voice_history_ttl_seconds: int = int(os.getenv("VOICE_HISTORY_TTL_SECONDS", str(60 * 60)))
+
     bhashini_api_url: str = ""
     ollama_endpoint_url: Optional[str] = None
     marqo_endpoint_url: Optional[str] = None

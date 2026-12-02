@@ -1,0 +1,5 @@
+---
+summary: Resolve a named place or coordinates for a location-dependent workflow.
+---
+{% block route_4_14 %}| ଅବସ୍ଥାନ | `forward_geocode` / `reverse_geocode` |
+{% endblock %}

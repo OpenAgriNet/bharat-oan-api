@@ -856,9 +856,18 @@ async def register_khc_grievance(
         return "Send and verify the farmer's mobile OTP first, then use the registration state returned by KHC."
     if not grievance_text.strip() or len(grievance_text) > 5000:
         return "Ask the farmer to describe their grievance in up to 5000 characters."
-    farmer_language = farmer_language.strip().lower()
+    voice = getattr(ctx.deps, "channel", "chat") == "voice"
+    # On a call the language is the call's own; the model need not ask for it.
+    farmer_language = (farmer_language or (ctx.deps.lang_code if voice else "")).strip().lower()
     farmer_language = _LANGUAGE_CODES.get(farmer_language, farmer_language)
     if farmer_language not in _LANGUAGE_CODES.values():
+        if voice:
+            return (
+                "KHC does not currently accept complaints in this call's language. Tell the farmer this "
+                "and ask whether they want the complaint recorded in Hindi or English. Then call "
+                "this tool again with farmer_language set to hi or en. Never pick one for them, and keep "
+                "speaking in the call's language."
+            )
         return (
             "Ask the farmer for a supported KHC language from the OAN UI: Hindi, English, "
             "Marathi, Bengali, Gujarati, Kannada, Tamil, Telugu, Assamese or Malayalam. "

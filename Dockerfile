@@ -44,6 +44,10 @@ RUN python3 -m pip check && \
       *) echo "Unknown image check profile: $IMAGE_CHECK_PROFILE" >&2; exit 1 ;; \
     esac
 
+# Bake the tiktoken encoding used by voice call history (app/voice/history.py): no download at runtime.
+ENV TIKTOKEN_CACHE_DIR=/opt/tiktoken-cache
+RUN mkdir -p /opt/tiktoken-cache && python3 -c "import tiktoken; tiktoken.get_encoding('cl100k_base')"
+
 # Bake E5 embedding model into the image (avoids HuggingFace download on first search_schemes call)
 ARG HF_TOKEN=
 ENV HF_TOKEN=${HF_TOKEN}
@@ -65,8 +69,10 @@ COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 # RUN chown -R app:app /app
 # USER app
 
-# Expose FastAPI port
-EXPOSE 8000
+# One image, separate deployments: chat (CHAT_ROUTE_ENABLED, port 8000) and voice (VOICE_ROUTE_ENABLED, e.g. 8003).
+ENV PORT=8000
+ENV UVICORN_WORKERS=8
+EXPOSE 8000 8003
 
 # Start supervisor to manage both FastAPI and Celery
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]

@@ -37,7 +37,7 @@ models:
     fallback:
       to: azure_gpt54_mini
       on_error: [ModelAPIError, APIConnectionError, TransportError, TimeoutError, UnexpectedModelBehavior]
-      on_concurrency_above: 10   # checks this model's own /metrics before sending
+      on_concurrency_above: ${AGRINET_GEMMA_MAX_CONCURRENCY:-10}   # checks this model's own /metrics before sending
       metrics_cache_ttl: 2       # seconds; shared via Redis
       # metrics_url: override only when /metrics is not at {base_url}/metrics
 
@@ -78,4 +78,12 @@ use_cases:
 
   suggestions:
     aliases: [azure_gpt54_mini]
+    timeout_seconds: 45
+
+  # Sarvam phone calls (app/voice), as in voice-oan-api: a weighted, sticky pick per call.
+  voice:
+    default_alias: azure_gpt54_mini  # used for state repair
+    aliases: [gemma_vllm, azure_gpt54_mini]
+    proportions: ["${VOICE_PROPORTION_GEMMA_VLLM}", "${VOICE_PROPORTION_AZURE_GPT54_MINI}"]
+    routing_ttl_seconds: 7200
     timeout_seconds: 45
