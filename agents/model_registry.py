@@ -28,7 +28,11 @@ _ERROR_TYPES = {
 
 
 def _resolve_env(value: str) -> str:
-    return _ENV_RE.sub(lambda m: os.environ.get(m.group(1), ""), value)
+    # ${NAME} or ${NAME:-default}: the default applies when NAME is unset or empty.
+    def substitute(match):
+        name, _, default = match.group(1).partition(":-")
+        return os.environ.get(name) or default
+    return _ENV_RE.sub(substitute, value)
 
 
 def _resolve_values(obj: Any) -> Any:

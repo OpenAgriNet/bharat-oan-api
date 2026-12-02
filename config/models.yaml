@@ -37,7 +37,7 @@ models:
     fallback:
       to: azure_gpt54_mini
       on_error: [ModelAPIError, APIConnectionError, TransportError, TimeoutError, UnexpectedModelBehavior]
-      on_concurrency_above: 10   # checks this model's own /metrics before sending
+      on_concurrency_above: ${AGRINET_GEMMA_MAX_CONCURRENCY:-10}   # checks this model's own /metrics before sending
       metrics_cache_ttl: 2       # seconds; shared via Redis
       # metrics_url: override only when /metrics is not at {base_url}/metrics
 
