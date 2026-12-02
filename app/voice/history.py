@@ -32,6 +32,15 @@ DEFAULT_CACHE_TTL = 60*60*1 # 1 hour
 
 logger = get_logger(__name__)
 
+# The event loop keeps only weak references to tasks; hold background telemetry until it finishes.
+BACKGROUND_TASKS: set = set()
+
+
+def run_in_background(coro) -> None:
+    task = asyncio.create_task(coro)
+    BACKGROUND_TASKS.add(task)
+    task.add_done_callback(BACKGROUND_TASKS.discard)
+
 ENCODER = tiktoken.get_encoding(os.getenv("TIKTOKEN_ENCODING", "cl100k_base"))
 
 
@@ -70,7 +79,7 @@ def count_tokens_for_part(part) -> int:
 
 # Load welcome messages from assets file
 def _load_welcome_messages() -> Dict[str, Dict[str, str]]:
-    """Load welcome messages from assets/welcome_messages.json."""
+    """Load welcome messages from assets/voice/welcome_messages.json."""
     file_path = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "voice", "welcome_messages.json")
     with open(file_path, 'r', encoding='utf-8') as f:
         return json.load(f)
@@ -174,7 +183,7 @@ async def _get_message_history(
         except Exception:
             logger.exception("Welcome voice telemetry failed (OE_VOICE_RESPONSE)")
 
-    asyncio.create_task(_send_welcome_voice_telemetry())
+    run_in_background(_send_welcome_voice_telemetry())
     return welcome_msg_pair
 
 async def update_message_history(session_id: str, all_messages: List[ModelMessage]):

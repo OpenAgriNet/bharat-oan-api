@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     # Master Catalog snapshot key (unprefixed, written by docs-pipeline). When set,
     # this exact Redis key is read; otherwise it defaults to master-catalog:<tier>:snapshot.
     master_catalog_redis_key: str = os.getenv("MASTER_CATALOG_REDIS_KEY", "")
+    # Optional separate Redis for the docs-pipeline scheme catalogue (as in voice-oan-api); empty = the main Redis.
+    master_catalog_redis_host: str = os.getenv("MASTER_CATALOG_REDIS_HOST", "")
+    master_catalog_redis_port: str = os.getenv("MASTER_CATALOG_REDIS_PORT", "")
+    master_catalog_redis_db: str = os.getenv("MASTER_CATALOG_REDIS_DB", "")
+    master_catalog_redis_password: str = os.getenv("MASTER_CATALOG_REDIS_PASSWORD", "")
 
     # Turns whose tool calls/results are resent to the model. Empty = all kept turns (bh-dev behaviour);
     # 0 = none (question/answer text + session state only).
@@ -115,7 +120,8 @@ class Settings(BaseSettings):
     voice_route_enabled: bool = os.getenv("VOICE_ROUTE_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
     # Voice (Sarvam calls, POST /v1/chat/completions; app/voice)
     # false = Sarvam may call without a bearer token; a token that is sent is still verified.
-    voice_auth_enabled: bool = os.getenv("VOICE_AUTH_ENABLED", "true").strip().lower() in ("1", "true", "yes")
+    # AUTH_ENABLED is voice-oan-api's name for the same switch; either works.
+    voice_auth_enabled: bool = (os.getenv("VOICE_AUTH_ENABLED") or os.getenv("AUTH_ENABLED") or "true").strip().lower() in ("1", "true", "yes")
     # First turn: speak the hold message before the answer.
     voice_hold_message_enabled: bool = os.getenv("VOICE_HOLD_MESSAGE_ENABLED", "true").lower() in ("true", "1", "yes")
     # Any turn: speak the delay message if no answer has started after this many seconds.

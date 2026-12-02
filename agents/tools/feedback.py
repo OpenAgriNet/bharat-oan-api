@@ -1,7 +1,7 @@
 """
 Voice calls only (skill feedback.collect). Feedback tool for collecting call feedback (like/dislike) and improvement suggestions before ending the interaction.
 """
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 from pydantic_ai import ModelRetry
@@ -21,7 +21,7 @@ class FeedbackInput(BaseModel):
         ...,
         description="The type of feedback: 'like' for positive feedback, 'dislike' for negative feedback. Set only when the user has stated their feedback.",
     )
-    feedback_text: str = Field(
+    feedback_text: Optional[str] = Field(
         default=None,
         description="What went wrong or how we can improve the experience, in the user's words. Leave empty if the user did not provide this or said nothing/skip.",
     )

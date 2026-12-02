@@ -148,6 +148,9 @@ class ModelRegistry:
         aliases = uc.get("aliases", [])
         proportions = uc.get("proportions")
         if proportions is not None:
+            if any(str(p).strip() == "" for p in proportions):
+                raise ValueError(f"Use case {use_case!r}: proportions are empty; set their environment variables "
+                                 f"(config/models.yaml)")
             return [int(p) for p in proportions]
         n = len(aliases)
         if not n:
@@ -238,6 +241,9 @@ class ModelRegistry:
 
         proportions = uc.get("proportions")
         if proportions is not None:
+            if any(str(p).strip() == "" for p in proportions):
+                raise ValueError(f"Use case '{use_case}': proportions are empty; set their environment variables "
+                                 f"(config/models.yaml)")
             proportions = [int(p) for p in proportions]
             if len(proportions) != len(aliases):
                 raise ValueError(
@@ -277,9 +283,12 @@ class ModelRegistry:
                 if self.get_metrics_cache_ttl(alias) <= 0:
                     raise ValueError(f"Alias '{alias}': metrics_cache_ttl must be positive")
 
-    def validate(self) -> None:
-        """Validate every use case and build reachable clients without making requests."""
+    def validate(self, skip: frozenset[str] = frozenset()) -> None:
+        """Validate every use case (except `skip`: those of a surface this process does not serve) and build
+        reachable clients without making requests."""
         for use_case in self._use_cases_cfg:
+            if use_case in skip:
+                continue
             self.validate_use_case(use_case)
             for alias in self.get_reachable_aliases(use_case):
                 self.get_model(alias)

@@ -13,6 +13,7 @@ from agents.voice import VOICE_AGENT, VOICE_USE_CASE, voice_agent
 from agents.deps import FarmerContext
 from agents.model_registry import get_registry
 from agents.skill_policy import SkillState
+from agents.skills import restore_loaded_skills
 from app.services.ffs import chat_context as ffs_view
 from app.services.model_routing import get_model_router
 from app.services.session_state import save_changed_state
@@ -25,7 +26,7 @@ from app.voice.telemetry import (
     post_telemetry_payload,
 )
 from helpers.utils import get_logger
-from app.voice.history import update_message_history, trim_history, clean_voice_history
+from app.voice.history import update_message_history, trim_history, clean_voice_history, run_in_background
 from app.voice.langfuse_client import safe_propagate_attributes, safe_start_agent_observation
 from app.voice.observability import safe_update_observation
 
@@ -189,6 +190,7 @@ async def stream_voice_message(
         ffs_context=ffs_view(session_state.get("ffs") or {}),
     )
     # Restore from the server's full history before selecting the model window.
+    restore_loaded_skills(deps)
     deps.skills.restore(history)
     user_message = deps.get_user_message()
     logger.info(
@@ -422,7 +424,7 @@ async def stream_voice_message(
             response_language,
         )
 
-    asyncio.create_task(
+    run_in_background(
         _send_voice_turn_telemetry(agent_response_text, response_language)
     )
 

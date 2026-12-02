@@ -8,7 +8,6 @@ from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.settings import ModelSettings
 
 from agents.deps import FarmerContext
-from agents.model_registry import get_registry
 from agents.skill_catalog import get_catalog
 from agents.skills import SKILL_LOADER, prepare_skill_tools, render_prompt
 from agents.tools import TOOLS
@@ -37,7 +36,7 @@ _HOLD_MESSAGE_RE = re.compile(
 _HOLD_MESSAGE_MAX_LEN = 200
 
 voice_agent = Agent(
-    model=get_registry().get_model(get_registry().get_default_alias(VOICE_USE_CASE)),
+    model=None,  # app/voice/service.py passes the routed model on every run
     name="Voice Agent",
     output_type=str,
     instrument=None,

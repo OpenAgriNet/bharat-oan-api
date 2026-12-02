@@ -19,7 +19,8 @@ logging.basicConfig(level=_log_level, format=settings.log_format, force=True)
 logger = logging.getLogger(__name__)
 
 # Import all routers
-from app.routers import chat, transcribe, tts, health, file, token, telemetry, image, callback, resolver_callback
+# Shared by both surfaces; chat-only routers are imported below, only when chat is served.
+from app.routers import health, resolver_callback
 # from app.routers import suggestions  # Commented out: suggestion agent disabled
 
 class TimingAllowOriginMiddleware:
@@ -55,8 +56,13 @@ async def lifespan(app: FastAPI):
     """Lifespan events for startup and shutdown"""
     # Startup
     if settings.chat_route_enabled:
+        from app.routers import token
         token.validate_multi_provider_auth_config()
-    get_registry().validate()
+    # Only the use cases of the surfaces this process serves, so a chat deployment needs no voice settings
+    # (VOICE_PROPORTION_*) and a voice deployment no chat ones (AGRINET_*).
+    get_registry().validate(skip=frozenset(
+        ({"agrinet", "moderation", "suggestions"} if not settings.chat_route_enabled else set())
+        | ({"voice"} if not settings.voice_route_enabled else set())))
     if settings.voice_route_enabled:
         # voice-oan-api: Langfuse ready before the first call; PydanticAI traces through the same provider.
         from contextlib import suppress
@@ -76,6 +82,9 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown
     print(f"🛑 {settings.app_name} shutting down...")
+    if settings.voice_route_enabled:
+        from app.voice.langfuse_client import safe_flush
+        safe_flush()
 
 # Create FastAPI app with settings
 app = FastAPI(
@@ -111,12 +120,14 @@ async def root():
 if not (settings.chat_route_enabled or settings.voice_route_enabled):
     raise RuntimeError("Neither CHAT_ROUTE_ENABLED nor VOICE_ROUTE_ENABLED is set: this process would serve nothing")
 
-# Both surfaces: health, Beckn callbacks and the location-resolver callback that the shared tools wait on.
+# Both surfaces: health and the location-resolver callback that the shared tools wait on.
 app.include_router(health.router, prefix=settings.api_prefix)
-app.include_router(callback.router, prefix=settings.api_prefix)
 app.include_router(resolver_callback.router, prefix=settings.api_prefix)
 
 if settings.chat_route_enabled:
+    from app.routers import callback, chat, file, image, telemetry, token, transcribe, tts  # noqa: E402
+
+    app.include_router(callback.router, prefix=settings.api_prefix)  # AgriStack login callback
     app.include_router(chat.router, prefix=settings.api_prefix)
     app.include_router(transcribe.router, prefix=settings.api_prefix)
     # app.include_router(suggestions.router, prefix=settings.api_prefix)  # Commented out: suggestion agent disabled
