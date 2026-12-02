@@ -127,6 +127,8 @@ class Settings(BaseSettings):
     # Any turn: speak the delay message if no answer has started after this many seconds.
     voice_delay_message_enabled: bool = os.getenv("VOICE_DELAY_MESSAGE_ENABLED", "true").lower() in ("true", "1", "yes")
     voice_delay_message_after_seconds: float = float(os.getenv("VOICE_DELAY_MESSAGE_AFTER_SECONDS", "6.0"))
+    # How long a call's history is kept in Redis (voice-oan-api: 1 hour).
+    voice_history_ttl_seconds: int = int(os.getenv("VOICE_HISTORY_TTL_SECONDS", str(60 * 60)))
 
     bhashini_api_url: str = ""
     ollama_endpoint_url: Optional[str] = None

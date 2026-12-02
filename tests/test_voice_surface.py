@@ -10,13 +10,46 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import jwt
 import pytest
+import tempfile
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic_ai import ModelRetry
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Self-contained: an ephemeral JWT key pair and placeholder model settings (never contacted).
+_PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+_KEY_DIR = Path(tempfile.mkdtemp(prefix='voice-surface-test-'))
+(_KEY_DIR / 'public.pem').write_bytes(_PRIVATE_KEY.public_key().public_bytes(
+    serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+TEST_ENV = {
+    'JWT_PUBLIC_KEY_PATH': str(_KEY_DIR / 'public.pem'),
+    'AGRINET_GEMMA_BASE_URL': 'http://unused.invalid/v1', 'AGRINET_GEMMA_MODEL_NAME': 'offline-test',
+    'AGRINET_GEMMA_API_KEY': 'unused', 'AGRINET_ROUTING_ENABLED': 'false',
+    'AGRINET_PROPORTION_GEMMA_VLLM': '100', 'AGRINET_PROPORTION_AZURE_GPT54_MINI': '0',
+    'VOICE_PROPORTION_GEMMA_VLLM': '100', 'VOICE_PROPORTION_AZURE_GPT54_MINI': '0',
+    'AZURE_GPT54_MINI_BASE_URL': 'http://unused.invalid/v1', 'AZURE_GPT54_MINI_API_KEY': 'unused',
+    'AZURE_GPT56_LUNA_BASE_URL': 'http://unused.invalid/v1', 'AZURE_GPT56_LUNA_API_KEY': 'unused',
+    'AZURE_OPENAI_DEPLOYMENT_NAME': 'unused', 'AZURE_OPENAI_ENDPOINT': 'http://unused.invalid',
+    'AZURE_OPENAI_API_KEY': 'unused', 'AZURE_OPENAI_API_VERSION': '2024-01-01',
+    'BHARAT_AI_GRID_MODEL_NAME': 'unused', 'BHARAT_AI_GRID_BASE_URL': 'http://unused.invalid/v1',
+    'BHARAT_AI_GRID_API_KEY': 'unused',
+}
+
+
+@pytest.fixture(autouse=True)
+def hermetic(monkeypatch):
+    from app.config import settings
+    for name, value in TEST_ENV.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(settings, 'jwt_public_key_path', TEST_ENV['JWT_PUBLIC_KEY_PATH'])
+    if 'app.voice.auth' in sys.modules:  # loaded earlier in this process with another key
+        monkeypatch.setattr(sys.modules['app.voice.auth'], 'public_key', _PRIVATE_KEY.public_key())
 LANGS = ['bn', 'en', 'gu', 'hi', 'kn', 'ml', 'mr', 'od', 'pa', 'ta', 'te']
 
 # sha256 of voice-oan-api bh-voice-dev (f835915) prompts rendered with render_prompt(SkillState(), lang, CONTEXT):
@@ -76,7 +109,7 @@ def _surface(env):
             "paths = set(app.openapi()['paths'])\n"
             "print(any(p.startswith('/api/chat') for p in paths), '/api/v1/chat/completions' in paths,"
             " 'agents.voice' in sys.modules, 'app.routers.chat' in sys.modules)")
-    result = subprocess.run([sys.executable, '-c', code], cwd=ROOT, env={**os.environ, **env},
+    result = subprocess.run([sys.executable, '-c', code], cwd=ROOT, env={**os.environ, **TEST_ENV, **env},
                             capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stderr[-2000:]
     return result.stdout.strip().splitlines()[-1]
@@ -90,13 +123,18 @@ def test_voice_deployment_serves_voice_only_and_never_imports_chat_routers():
     assert _surface({'CHAT_ROUTE_ENABLED': 'false', 'VOICE_ROUTE_ENABLED': 'true'}) == 'False True True False'
 
 
-def test_startup_validates_only_the_served_surfaces_model_use_cases(monkeypatch):
+@pytest.mark.parametrize('unset,skip,needed', [
+    ('VOICE_PROPORTION', {'voice'}, 'voice'),  # a chat deployment needs no voice settings
+    ('AGRINET_PROPORTION', {'agrinet', 'moderation', 'suggestions'}, 'agrinet'),  # and a voice one no chat ones
+])
+def test_startup_validates_only_the_served_surfaces_model_use_cases(monkeypatch, unset, skip, needed):
     from agents.model_registry import ModelRegistry
-    monkeypatch.setenv('VOICE_PROPORTION_GEMMA_VLLM', '')
-    monkeypatch.setenv('VOICE_PROPORTION_AZURE_GPT54_MINI', '')
+    for name in TEST_ENV:
+        if name.startswith(unset):
+            monkeypatch.setenv(name, '')
     registry = ModelRegistry()
-    registry.validate(skip=frozenset({'voice'}))  # a chat deployment needs no voice settings
-    with pytest.raises(ValueError, match="'voice': proportions are empty"):
+    registry.validate(skip=frozenset(skip))
+    with pytest.raises(ValueError, match=f"'{needed}': proportions are empty"):
         registry.validate()
 
 
@@ -231,6 +269,33 @@ def test_bearer_token_required_when_voice_auth_is_on(call, monkeypatch):
     response = call.client.post('/api/v1/chat/completions', headers={**call.headers, 'Authorization': 'Bearer forged'},
                                 json={'model': 'x', 'messages': [{'role': 'user', 'content': 'hi'}]})
     assert response.status_code == 401
+
+
+def test_signed_bearer_token_is_accepted_when_voice_auth_is_on(call, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, 'voice_auth_enabled', True)
+    call.script = ['Namaste.']
+    token = jwt.encode({'sub': 'sarvam'}, _PRIVATE_KEY, algorithm=settings.jwt_algorithm)
+    response = call.client.post('/api/v1/chat/completions', headers={**call.headers, 'Authorization': f'Bearer {token}'},
+                                json={'model': 'x', 'stream': False, 'messages': [{'role': 'user', 'content': 'hi'}]})
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize('env,expected', [
+    ({'AUTH_ENABLED': 'false'}, False),  # voice-oan-api's name still works
+    ({'AUTH_ENABLED': 'false', 'VOICE_AUTH_ENABLED': 'true'}, True),  # the new name wins
+    ({}, True),
+])
+def test_voice_auth_switch_reads_voice_oan_apis_name_too(monkeypatch, env, expected):
+    from app.config import Settings
+    for name in ('AUTH_ENABLED', 'VOICE_AUTH_ENABLED'):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    code = 'from app.config import settings; print(settings.voice_auth_enabled)'
+    result = subprocess.run([sys.executable, '-c', code], cwd=ROOT, env={**os.environ, **TEST_ENV}, capture_output=True,
+                            text=True, timeout=60)
+    assert result.stdout.strip().splitlines()[-1] == str(expected)
 
 
 def test_feedback_ends_the_call_only_after_the_farmer_was_asked(monkeypatch):

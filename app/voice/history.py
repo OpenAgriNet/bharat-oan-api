@@ -5,6 +5,7 @@ from typing import List, Dict
 import asyncio
 import json
 import os
+from app.config import settings
 from app.core.cache import cache  # Import cache instance from core
 import tiktoken
 from helpers.utils import get_logger
@@ -28,7 +29,7 @@ from app.voice.telemetry import (
 # Chat keeps "{session}__SVA"; a voice session never shares that key.
 HISTORY_SUFFIX = "_VOICE"
 
-DEFAULT_CACHE_TTL = 60*60*1 # 1 hour
+DEFAULT_CACHE_TTL = settings.voice_history_ttl_seconds  # VOICE_HISTORY_TTL_SECONDS, default 1 hour
 
 logger = get_logger(__name__)
 
