@@ -496,10 +496,13 @@ def format_loan_status(attributes: Dict[str, Any]) -> str:
 def group_cases(cases: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
     """Tickets keyed by application number, in first-seen order. A farmer
     tracks their applications, and one application can carry several tickets.
-    Tickets tied to no application collect under ""."""
+    Tickets tied to no application collect under "" -- AIF says so with a
+    loanApplicationNumber of 0, which is a sentinel and not an application a
+    farmer could look up, so it is read as the absence it means."""
     grouped: Dict[str, List[Dict[str, Any]]] = {}
     for case in cases:
-        grouped.setdefault(str(case.get("loanApplicationNumber") or ""), []).append(case)
+        number = str(case.get("loanApplicationNumber") or "").strip()
+        grouped.setdefault("" if number == "0" else number, []).append(case)
     return grouped
 
 
