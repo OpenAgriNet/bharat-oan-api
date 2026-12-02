@@ -95,10 +95,15 @@ def need_otp(length: int) -> str:
     return f"Ask the farmer for the {length}-digit OTP sent to their mobile."
 
 
-# KCC's session is good for five minutes (sessionTtl on the binding), so one
-# older than that cannot be spent anyway. The applications outlive it: they are
-# already in hand, and select_kcc_application only reads them back.
-_REQUEST_ID_TTL_SECONDS = 5 * 60
+# KCC's session is good for fifteen minutes -- the provider says so in the OTP
+# reply, "15 mins", and the binding's sessionTtl matches it. Five was taken
+# from the contract's documented 300 seconds, which is wrong, and it made this
+# cache the shortest clock of the three: the farmer still held a live code,
+# KCC would still have spent it and the adapter still held the session, but the
+# requestID had been dropped here and they were asked to start again.
+# The applications outlive it: they are already in hand, and
+# select_kcc_application only reads them back.
+_REQUEST_ID_TTL_SECONDS = 15 * 60
 _APPLICATIONS_TTL_SECONDS = 15 * 60
 _request_ids: Dict[str, Tuple[str, float]] = {}
 _applications: Dict[str, Tuple[List[Dict[str, Any]], float]] = {}
