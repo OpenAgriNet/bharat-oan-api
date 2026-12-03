@@ -444,6 +444,32 @@ worked on now.
    - `farmerMobileExists` wired as a step before the read, fetched per request
      rather than held, the way v1 does it.
 
+   **The adapter half is built and pushed; the switch is deliberately off.**
+   `followUpMethod: GET` with `followUpQuery` and `followUpWhen` landed in
+   beckn-onix `c7be8310`, so the adapter can make this call. Nothing uses it:
+   no provider template sets those keys, which is why it could be pushed
+   without changing any behaviour.
+
+   What is NOT pushed is the config that turns it on, because with the staging
+   endpoint hanging for 30s every insurance `confirm` would stall on the
+   20s timeout before failing — it fails there today, but quickly. When a
+   working mobile number arrives, this is the block, on the insurance binding:
+
+   ```yaml
+   followUpActions: confirm
+   followUpPath: /api/v1/services/services/farmerMobileExists
+   followUpField: _farmer
+   followUpMethod: GET
+   followUpQuery: "mobile=message.contract.commitments[0].commitmentAttributes.mobile,authToken=env:PMFBY_AUTH_TOKEN"
+   followUpWhen: "data.verified=true"
+   followUpTimeoutMs: 20000
+   sessionTokenField: _farmer.data.result.farmerID
+   ```
+
+   With `PMFBY_AUTH_TOKEN` passed to the adapter, and
+   `insurance/confirm.yaml` reading `response.\`_farmer\`.data.result.farmerID`
+   rather than `response.data.farmerID`.
+
    **Still blocked on PMFBY.** On dev that call returns `504 upstream request
    timeout`, six attempts up to 150s. On production it answers in a second --
    but with `{"status":true,"data":{"output":0}}` for our test farmer, who
