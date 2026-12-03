@@ -1,0 +1,9 @@
+[
+  {"id": "AB1234", "type": "seed order", "status": "out for delivery", "amount": "1250 rupees", "date": "02-12-2026", "next_step": "Delivery expected by 05-12-2026."},
+  {"id": "AB5678", "type": "fertilizer order", "status": "confirmed", "amount": "2400 rupees", "date": "01-12-2026", "next_step": "Collect from the selected shop after 04-12-2026."},
+  {"id": "PM2026001", "type": "scheme application", "status": "under verification", "amount": "6000 rupees per year", "date": "15-11-2026", "next_step": "Document verification by the block office within 7 days."},
+  {"id": "PM2026002", "type": "scheme application", "status": "approved", "amount": "6000 rupees per year", "date": "10-10-2026", "next_step": "First installment will be credited to the linked bank account."},
+  {"id": "TX9001", "type": "payment", "status": "successful", "amount": "850 rupees", "date": "28-11-2026", "next_step": "No action needed."},
+  {"id": "TX9002", "type": "payment", "status": "failed", "amount": "3200 rupees", "date": "29-11-2026", "next_step": "Amount will be refunded within 5 working days."},
+  {"id": "BK7788", "type": "equipment booking", "status": "booked", "amount": "900 rupees per day", "date": "03-12-2026", "next_step": "Tractor arrives on 06-12-2026 at 8 in the morning."}
+]

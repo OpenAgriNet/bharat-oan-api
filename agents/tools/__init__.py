@@ -94,9 +94,12 @@ async def _gemma_schema(ctx, tool_def):
 
 # Voice calls only: bound to the feedback.collect skill, which only agents.voice enables.
 from agents.tools.feedback import submit_feedback
+# Assistant profile only: bound to the transaction.lookup skill, which only the assistant agent enables.
+from agents.tools.mock_transaction import mock_transaction_lookup
 
 TOOLS = [
     Tool(submit_feedback, takes_ctx=True, strict=False),
+    Tool(mock_transaction_lookup, takes_ctx=True, strict=False),
     Tool(ffs_send_otp, takes_ctx=True, sequential=True, strict=False, prepare=_gemma_schema),
     Tool(ffs_verify_otp, takes_ctx=True, sequential=True, strict=False, prepare=_gemma_schema),
     Tool(ffs_get_entitlement, takes_ctx=True, sequential=True, strict=False, prepare=_gemma_schema),
