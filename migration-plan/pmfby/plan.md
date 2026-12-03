@@ -403,43 +403,54 @@ worked on now.
    file carries a mobile, season and year for this farmer but no application
    number. That is the one thing grievance still owes.
 
-7. **Policy and claim status need a fourth call we never specified, and it is
-   down on dev.** An earlier note here said these paths were unrouted. That was
-   wrong and is corrected: `/api/v1/policy/policy/farmerpolicylist` and
-   `/api/v1/claims/claims/claimSearchReport` are **GET with query parameters**,
-   not POST. `Cannot POST` was Express reporting the method, not a missing
-   route. Both answer JSON on dev once called correctly.
+7. **Policy and claim status need a fifth call we never specified, the
+   session holds a value that never arrives, and the call is down on dev.**
+   Three faults, and the 504 hides the other two.
 
-   What they need is `farmerID`, a 36-character GUID — the provider says so
-   outright: *"expected value of farmerID should be greater than equal to 36"*.
-   `verifyMobile` does **not** return it. Our `confirm` mapping reads
-   `data.farmerID` and PMFBY answers `{"status":true,"data":{"verified":true}}`
-   in 51 bytes, so the session is never captured and both reads are refused
-   before PMFBY is dialled. Verified 2026-12-02 with a real OTP: the code was
-   accepted, `$isVerified` was true, and the farmer id was simply absent.
+   First, a correction to an earlier note here: these paths are not unrouted.
+   `/api/v1/policy/policy/farmerpolicylist` and
+   `/api/v1/claims/claims/claimSearchReport` are **GET with query parameters**;
+   `Cannot POST` was Express reporting the method. Both answer JSON on dev when
+   called correctly.
 
-   The id comes from a call that is in neither our spec nor our mappings:
-   `GET /api/v1/services/services/farmerMobileExists?mobile=&authToken=`,
-   authenticated by `PMFBY_AUTH_TOKEN` **as a query parameter** — no token
-   header, a third credential style on the same provider — returning
-   `data.result.farmerID`
-   (`bharat-provider-backend/src/services/pmfby/pmfby.service.ts:88-111`).
-   That is what `PMFBY_AUTH_TOKEN` in the credential files is for; nothing
-   else uses it.
+   They take `farmerID`, a 36-character GUID -- the provider says so outright:
+   *"expected value of farmerID should be greater than equal to 36"*. The
+   farmer does not have it; PMFBY files policies under it and the reads accept
+   nothing else. `GET /api/v1/services/services/farmerMobileExists?mobile=
+   &authToken=` is the only call that translates one into the other,
+   authenticated by `PMFBY_AUTH_TOKEN` as a **query parameter** -- a third
+   auth style on this provider, and the only thing that variable is for.
 
-   So the insurance flow is five calls, not four: login, getOtp, verifyMobile,
-   **farmerMobileExists**, then the read. Specifying it needs a decision —
-   either a `followUpPath` on `confirm` the way PM-KISAN chains
-   `/ChatbotBeneficiaryStatus`, or a declared operation — plus a third auth
-   style on a provider that already carries two.
+   **v1's design, which is the one to copy.** `docs/PMFBY_FLOW.md` in
+   bharat-provider-backend is explicit about the state it keeps:
+   `pmfbyOtpTransactionStore` maps transaction to phone, and
+   `pmfbyVerifiedTransactions` is a **set of verified transaction ids**. The
+   farmerID is **never stored**. It is fetched on every read --
+   `getFarmerId(phone)` then `getPolicyStatus`/`getClaimStatus`. So the session
+   is a verified flag and the GUID is per-request.
 
-   **Still untestable, but now for a provider-side reason.** On dev
-   `farmerMobileExists` returns `504 upstream request timeout`, three attempts
-   at 120s. On production the same call answers `200` in a second — but with
-   `{"status":true,"data":{"output":0}}`, meaning the mobile is unknown there,
-   because that farmer is staging-only. So: dev has the data and a broken
-   endpoint; prod has a working endpoint and not this farmer. Ask PMFBY to
-   bring the dev endpoint up, or for a production test farmer.
+   Our config inverts that. `sessionTokenField: data.farmerID` on
+   `pmfby|openagrinet:SchemeApplication` waits for a value `verifyMobile` never
+   sends -- it answers `{"status":true,"data":{"verified":true}}` -- so the
+   session is never captured and the reads are refused before PMFBY is
+   dialled. The grievance binding had the identical line and was fixed to
+   `data.verified`; insurance still has it. **Even with the 504 repaired,
+   policy and claim would still fail on this.**
+
+   The fix is therefore two things, not one:
+
+   - `sessionTokenField: data.verified`, as the gate -- did this farmer answer
+     an OTP for this mobile.
+   - `farmerMobileExists` wired as a step before the read, fetched per request
+     rather than held, the way v1 does it.
+
+   **Still blocked on PMFBY.** On dev that call returns `504 upstream request
+   timeout`, six attempts up to 150s. On production it answers in a second --
+   but with `{"status":true,"data":{"output":0}}` for our test farmer, who
+   exists only on dev. v1 calls it on every production read, so it is a working
+   endpoint having a dev-environment fault, not a deprecated one. Say that in
+   the ask, and ask all three together: why dev 504s, whether anything else
+   returns a farmerId, and for a farmer who exists where the endpoint works.
 
 8. **The `.env` mobile is the service account, not the farmer.** `PMFBY_MOBILE`
    authenticates the NIC login; the farmer whose policy is read is a separate
