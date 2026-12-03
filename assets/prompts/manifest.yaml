@@ -240,7 +240,7 @@ agents:
       smam.status, bihar_schemes.status, aif.status, kcc.status, khc.grievances, feedback.collect,
       ffs.booking]
     preloaded_skills: all
-    skill_bindings:
+    skill_bindings: &voice_skill_bindings
       documents.search:
         tools: [search_documents, search_terms]
       crop.advice:
@@ -266,3 +266,22 @@ agents:
         requires: [status.context]
       kcc.status:
         requires: [status.context]
+
+  # Personal-assistant profile on the voice surface (X-Call-Type: assistant). Bharati's voice persona, skills and
+  # slot layout without call behaviour: no feedback.collect (so end_interaction is never set), no call/helpline
+  # wording, plus the mock transaction.lookup skill. Own prompts for en, hi, ta, kn, mr, te, ml; bn, gu, pa, od
+  # are symlinks to assistant_common.md, which replies in {{ reply_language }}.
+  assistant:
+    prompt_dir: assistant
+    prompt_stem: assistant
+    skill_variant: voice
+    layout: slots
+    languages: [bn, en, gu, hi, kn, ml, mr, od, pa, ta, te]
+    enabled_skills: [documents.search, crop.advice, videos.search, schemes.information,
+      schemes.bihar, location.resolve, mandi.prices, weather.forecast, status.context,
+      soil_health.status, pm_kisan.status, pm_kisan.grievances, pm_kisan.installments,
+      pmfby.status, pmfby.grievances, fertilizer.recommendations, seeds.availability,
+      smam.status, bihar_schemes.status, aif.status, kcc.status, khc.grievances,
+      ffs.booking, transaction.lookup]
+    preloaded_skills: all
+    skill_bindings: *voice_skill_bindings
