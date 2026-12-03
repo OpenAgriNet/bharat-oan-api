@@ -497,6 +497,44 @@ mid-journey on one version cannot finish on the other.
 
 ## Open items
 
+**Settled 2026-12-03, by testing against the real provider.**
+
+0. ~~**The AES key and the IV rule are unknown.**~~ Settled: KCC states its own
+   IV, which the credentials carry separately, and the binding names it as
+   `envelopeIvEnv`. The whole journey now runs end to end against
+   `fasalrin.gov.in` -- there is no KCC dev host, so every test is production.
+
+   Two faults were found on the way, neither visible to the mock:
+
+   - **A KCC question was answered from PM-KISAN.** `pm_kisan.status` is
+     preloaded and `kcc.status` is not, so the model used the PM-KISAN tool it
+     already held rather than loading KCC's. PM-KISAN's docstring already
+     forbade exactly that, and named KCC while doing it; it made no difference.
+     Fixed where the skills are offered, not in the tool (`a137c75`).
+   - **The requestID was held in a module-level dict** while the API runs eight
+     uvicorn workers, so the turn answering the OTP was usually served by a
+     worker that had never seen it. The farmer was told a valid code was no
+     longer valid, roughly seven times in eight. It is in Redis now
+     (`d334399`), in its own section rather than v1's (`dd09019`).
+
+   **Why KCC keeps a session on the tool side at all**, when AIF and PMFBY keep
+   none: their sessions travel in a header the adapter sets on its own, and
+   KCC's requestID belongs INSIDE the AES-sealed body, which the adapter seals
+   before it could write to it. The adapter still holds its own KCC session as
+   the gate refusing a status call that answered no OTP -- a different job on
+   the same value.
+
+   This costs no Redis connection. `app/core/cache.py` opens one pool at
+   import and a dozen tools already share it; KCC adds two operations per
+   journey, one write and one read. Moving the requestID to the adapter would
+   need a `sessionBodyField` that injects before sealing -- worth doing when a
+   second provider needs it, not for one caller.
+
+   Still unverified: `select_kcc_application`, because no mobile we hold has
+   more than one application. The Redis round-trip it depends on is tested
+   directly instead. And v2 does not remember the farmer's mobile, which v1
+   did, so the farmer is asked for it again a turn later.
+
 **The only real blocker.**
 
 1. **The AES key and the IV rule are unknown, and no mock can settle them.**
