@@ -121,8 +121,14 @@ _APPLICATIONS_TTL_SECONDS = 15 * 60
 #
 # view=None: neither value is ever shown to the model. The requestID is
 # credential-shaped and the application list is long.
+# Named apart from v1's "kcc" section deliberately. register_section is
+# last-write-wins on ttl and view, and agents/tools/kcc.py still registers
+# "kcc" with the default day-long ttl and no view -- sharing the name would
+# have let import order decide whether v1's state was visible to the model and
+# whether it expired in fifteen minutes or twenty-four hours. They would also
+# have shared one Redis key.
 SESSION_SECTION = register_section(
-    'kcc', ttl=_APPLICATIONS_TTL_SECONDS, view=lambda state: None)
+    'kcc_v2_session', ttl=_APPLICATIONS_TTL_SECONDS, view=lambda state: None)
 
 APPROVED_STATUSES = {"APPROVED", "SANCTIONED", "DISBURSED"}
 
