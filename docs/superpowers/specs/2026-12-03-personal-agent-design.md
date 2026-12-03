@@ -42,8 +42,9 @@ to this profile, for demos and tests before a real transaction backend exists.
 - Assistant agent: `prompt_dir: assistant`, `prompt_stem: assistant`, `skill_variant: voice`, `layout: slots`,
   `languages` = voice's 11, `enabled_skills` = voice's list minus `feedback.collect`, plus `transaction.lookup`;
   `preloaded_skills: all`; same `skill_bindings` as voice.
-- Common fallback: new `AgentConfig.common_prompt` (e.g. `common`). For such an agent, a missing
-  `{stem}_{language}.md` (global prompt or skill text) falls back to `{stem}_common.md`.
+- Minimal change (user, 2026-12-03): do not disturb the voice agent. No catalog code change; common prompt is
+  `assistant_common.md`, served for bn, gu, pa, od through symlinks `assistant_{lang}.md -> assistant_common.md`
+  (same for the mock skill's text). Voice prompts, voice skill texts and `voice_agent` untouched.
 - Per-language assistant prompts are derived from the existing translated `voice_{lang}.md` with the same cuts
   (feedback slots, End Interaction protocol, helpline/calling lines, "end the call" disambiguation, phone hold
   wording, language lock) — not fresh translations.
