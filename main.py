@@ -7,6 +7,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.config import settings
 from app.core.cache import cache
 from contextlib import asynccontextmanager
+import os
 from agents.model_registry import get_registry
 
 load_dotenv()
@@ -17,6 +18,9 @@ logging.basicConfig(level=_log_level, format=settings.log_format, force=True)
 
 # Import all routers
 from app.routers import chat, transcribe, tts, health, file, token, telemetry, image, callback, resolver_callback
+# After load_dotenv: agents.tools picks v1 or v2 per provider from the environment at import.
+from agents.tools import TOOLS
+from helpers.langfuse_v1_tools_project import start_v1_tools_project
 # from app.routers import suggestions  # Commented out: suggestion agent disabled
 
 class TimingAllowOriginMiddleware:
@@ -53,6 +57,12 @@ async def lifespan(app: FastAPI):
     # Startup
     token.validate_multi_provider_auth_config()
     get_registry().validate()
+    start_v1_tools_project(
+        settings.langfuse_host or os.getenv("LANGFUSE_BASE_URL"),
+        settings.langfuse_v1_tools_public_key,
+        settings.langfuse_v1_tools_secret_key,
+        TOOLS,
+    )
     print(f"🚀 {settings.app_name} starting up...")
     print(f"📍 Environment: {settings.environment}")
     print(f"🔧 Debug mode: {settings.debug}")

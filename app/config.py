@@ -119,6 +119,9 @@ class Settings(BaseSettings):
     langfuse_public_key: Optional[str] = None
     langfuse_secret_key: Optional[str] = None
     langfuse_host: Optional[str] = None
+    # Langfuse project bharat-oan-api-v1-tools: only the chat turns that called a v1 tool (agents/tools/, not v2/); off while either key is unset.
+    langfuse_v1_tools_public_key: Optional[str] = None
+    langfuse_v1_tools_secret_key: Optional[str] = None
     # Langfuse UI "Env" badge + OTel resource; defaults to app ENVIRONMENT so it matches env: tags in chat traces.
     langfuse_tracing_environment: str = (
         os.getenv("LANGFUSE_TRACING_ENVIRONMENT") or os.getenv("ENVIRONMENT", "production")
