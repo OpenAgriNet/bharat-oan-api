@@ -38,7 +38,7 @@ from __future__ import annotations
 import re
 import time
 import uuid
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import httpx
 from langfuse import observe
@@ -47,6 +47,7 @@ from pydantic_ai.tools import RunContext
 
 from agents.deps import FarmerContext
 from agents.tools.pmkisan_scheme_status import generate_transaction_id
+from app.services.session_state import get_section, register_section, remember
 from agents.tools.v2.aif import (
     ACTIVE,
     DRAFT,
@@ -105,8 +106,23 @@ def need_otp(length: int) -> str:
 # select_kcc_application only reads them back.
 _REQUEST_ID_TTL_SECONDS = 15 * 60
 _APPLICATIONS_TTL_SECONDS = 15 * 60
-_request_ids: Dict[str, Tuple[str, float]] = {}
-_applications: Dict[str, Tuple[List[Dict[str, Any]], float]] = {}
+
+# Held in Redis rather than in this process, because the API runs eight uvicorn
+# workers: the turn that answers the OTP is rarely served by the worker that
+# sent it, so a farmer holding a valid code was told it was no longer valid
+# roughly seven times in eight. Observed 2026-12-02.
+#
+# KCC is the only provider that keeps anything here at all. The others'
+# sessions travel in a header the adapter can set on its own; KCC's requestID
+# belongs INSIDE the AES-sealed body, which the adapter seals before it could
+# write to it, so the tool has to carry its own copy. The adapter still holds
+# its own KCC session as the gate that refuses a status call which answered no
+# OTP -- that one is not duplication, it is a different job on the same value.
+#
+# view=None: neither value is ever shown to the model. The requestID is
+# credential-shaped and the application list is long.
+SESSION_SECTION = register_section(
+    'kcc', ttl=_APPLICATIONS_TTL_SECONDS, view=lambda state: None)
 
 APPROVED_STATUSES = {"APPROVED", "SANCTIONED", "DISBURSED"}
 
@@ -239,16 +255,36 @@ def _attributes(found: Dict[str, Any], fields: Dict[str, Any]) -> Dict[str, Any]
     )
 
 
-def _remember(store: Dict[str, Tuple[Any, float]], key: str, value: Any, ttl: int) -> None:
-    store[key] = (value, time.monotonic() + ttl)
+def _remember(ctx: Any, transaction_id: str, field: str, value: Any, ttl: int) -> None:
+    """Hold a value for this session until ttl seconds from now.
+
+    The expiry is wall clock, not time.monotonic(): a monotonic clock is
+    meaningful only inside one process, and the reader is usually a different
+    worker.
+    """
+    remember(ctx, SESSION_SECTION, **{
+        field: value,
+        f'{field}_for': transaction_id,
+        f'{field}_until': time.time() + ttl,
+    })
 
 
-def _recall(store: Dict[str, Tuple[Any, float]], key: str, empty: Any) -> Any:
-    value, expires_at = store.get(key, (empty, 0.0))
-    if time.monotonic() >= expires_at:
-        store.pop(key, None)
+async def _recall(ctx: Any, transaction_id: str, field: str, empty: Any) -> Any:
+    """What _remember held, or empty when it is absent, expired, or belongs to
+    another transaction -- the transaction id carries the mobile, so this is
+    what stops a session bought for one farmer being spent on another."""
+    state = await get_section(ctx.deps.session_id, SESSION_SECTION)
+    if state.get(f'{field}_for') != transaction_id:
         return empty
-    return value
+    if time.time() >= float(state.get(f'{field}_until') or 0):
+        return empty
+    value = state.get(field)
+    return empty if value is None else value
+
+
+def _forget(ctx: Any, field: str) -> None:
+    remember(ctx, SESSION_SECTION, **{
+        field: None, f'{field}_for': None, f'{field}_until': None})
 
 
 # --------------------------------------------------------------------------------------
@@ -412,8 +448,8 @@ async def initiate_kcc_otp(ctx: RunContext[FarmerContext], mobile_number: str) -
         )
         # A new OTP replaces the one the held session belongs to, and the
         # applications it fetched are about to be fetched again.
-        _request_ids.pop(transaction_id, None)
-        _applications.pop(transaction_id, None)
+        _forget(ctx, "request_id")
+        _forget(ctx, "applications")
 
         found = await _discover("init")
         if not found:
@@ -447,7 +483,7 @@ async def initiate_kcc_otp(ctx: RunContext[FarmerContext], mobile_number: str) -
         if not request_id:
             logger.error(f"KCC v2 init returned no {session_field}")
             return UNAVAILABLE
-        _remember(_request_ids, transaction_id, request_id, _REQUEST_ID_TTL_SECONDS)
+        _remember(ctx, transaction_id, "request_id", request_id, _REQUEST_ID_TTL_SECONDS)
 
         issued = (attributes.get("challenge") or {}).get("issued") or {}
         length = issued.get("length") or _otp_length(found)
@@ -506,7 +542,7 @@ async def check_kcc_application_status(
                 "beckn_version": "v2",
             }
         )
-        request_id = _recall(_request_ids, transaction_id, "")
+        request_id = await _recall(ctx, transaction_id, "request_id", "")
         if not request_id:
             return NEED_FRESH_OTP
 
@@ -548,7 +584,7 @@ async def check_kcc_application_status(
             # Held so that choosing between several does not spend a second
             # OTP: KCC has no per-application endpoint, and the list it just
             # sent already holds every row select could ask for.
-            _remember(_applications, transaction_id, rows, _APPLICATIONS_TTL_SECONDS)
+            _remember(ctx, transaction_id, "applications", rows, _APPLICATIONS_TTL_SECONDS)
         return format_applications(rows)
 
     except SchemaUnavailable as e:
@@ -602,7 +638,7 @@ async def select_kcc_application(
     # Nothing is sent: status already returned every application on this
     # mobile, so this is a choice among what is in hand rather than a question
     # KCC can be asked again without a new OTP.
-    rows = _recall(_applications, transaction_id, [])
+    rows = await _recall(ctx, transaction_id, "applications", [])
     if not rows:
         return NEED_FRESH_OTP
 
