@@ -90,6 +90,29 @@ and preloads. Its `prompt_dir` points to its own Agrinet files. An optional
 and body; it must cover every language used by that agent. The tool bindings stay
 shared. The chat branch does **not** merge or deploy the separate voice backend.
 
+## Assistant profile (`X-Call-Type: assistant`)
+
+The voice endpoint (`POST /api/v1/chat/completions`) serves a second profile when the request carries
+`X-Call-Type: assistant` (case and spaces ignored; default `voice`; any other value is HTTP 400). Same
+`voice_agent`, tools, streaming and `{audio, end_interaction, language}` output; only the manifest agent differs:
+
+- Manifest agent `assistant`: voice's skills, skill texts (`skill_variant: voice`), slot layout and
+  bindings (YAML alias of voice's), minus `feedback.collect`, plus `transaction.lookup`. Without the
+  feedback skill nothing sets `end_interaction`.
+- Prompts `assets/prompts/assistant/assistant_<language>.md`: own files for en, hi, ta, kn, mr, te, ml,
+  derived from `voice_<language>.md` with the call parts cut (feedback slots, "where are you calling from",
+  helpline, end-of-call handling, phone hold wording). Bharati's persona and rules are unchanged.
+  `assistant_common.md` serves bn, gu, pa, od through symlinks and answers in `{{ reply_language }}`
+  (the session language's English name).
+- No first-turn hold message, recording disclaimer or delay apology (`app/voice/service.py`).
+- `transaction.lookup` (assistant only): `mock_transaction_lookup(transaction_id)` reads
+  `assets/mocks/transactions.json`; IDs are normalised (`ab 12-34` -> `AB1234`); unknown IDs return
+  `not_found`. Mock data only.
+
+A request without the header behaves exactly as before (`tests/test_voice_surface.py` pins the voice prompt
+hashes). Tests: `tests/test_assistant_profile.py`, `tests/test_mock_transaction.py`, and the `call_type`
+tests in `tests/test_voice_surface.py`.
+
 ## Validation
 
 ```sh
