@@ -1283,3 +1283,40 @@ class TestLangfuseMetrics:
         assert logged["used_chunk_ids"] == ["c1"]
         assert _relevant_ids(logged) == ["c1", "s9"] and logged["hit_count"] == 2  # c1 counted once
 
+
+class TestPopUsage:
+    def test_each_search_and_the_answer_post_their_icar_pop_passages(self, kp, monkeypatch):
+        events = []
+        monkeypatch.setattr(sa.advisory_usage, "post", events.append)
+        icar = {**_chunk("c1", "Rabi"), "advisory": {"pop_id": 819}, "provider_id": "icar"}
+        kp.response = _respond([icar, _chunk("pdf1", "Rabi")], **NO_DAYS)  # the PDF passage has no pop_id
+        asyncio.run(sa.search_advisory(CTX, "aphids in wheat", crop="Wheat", season="Rabi"))
+        ref = {"pop_id": 819, "chunk_id": "c1", "provider_id": "icar"}
+        assert [{k: v for k, v in e.items() if k != "event_id"} for e in events] == [
+            {"question_id": "q-1", "search_no": 0, "returned": [ref]},
+            {"question_id": "q-1", "used": [ref]},
+        ]
+        assert events[0]["event_id"] == events[1]["event_id"]
+
+    def test_the_post_goes_to_docs_pipeline_with_the_key(self, monkeypatch):
+        from helpers import advisory_usage
+
+        seen = []
+        real = httpx.AsyncClient
+
+        def handler(request):
+            seen.append((str(request.url), request.headers["x-api-key"], json.loads(request.content)))
+            return httpx.Response(200, json={"success": True})
+
+        monkeypatch.setattr(advisory_usage.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler)))
+        event = {"event_id": "e1", "question_id": "q1", "used": [{"pop_id": 1}]}
+
+        async def run():
+            advisory_usage.post(event)  # off: no env
+            monkeypatch.setenv("DOCS_PIPELINE_URL", "http://dp.test/")
+            monkeypatch.setenv("ADVISORY_USAGE_API_KEY", "k")
+            advisory_usage.post(event)
+            await asyncio.gather(*advisory_usage._pending)
+
+        asyncio.run(run())
+        assert seen == [("http://dp.test/usage/advisory", "k", [event])]

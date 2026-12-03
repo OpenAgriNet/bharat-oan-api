@@ -19,6 +19,8 @@ specific (which crop, the season and sowing days, then the place), the advice is
 the tool tells the agent to end the answer with ONE follow-up question for that detail, asked only once.
 """
 import re
+import uuid
+from contextvars import ContextVar
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -30,7 +32,7 @@ from agents.deps import FarmerContext
 from agents.tools.imd_advisory import agromet_note
 from agents.tools.npss import analyze_crop_image
 from agents.tools.terms import to_english
-from helpers import knowledge_provider
+from helpers import advisory_usage, knowledge_provider
 from app.services.session_state import register_section, remember
 from helpers.advisory_pending import (
     CROP_MARKER,
@@ -245,6 +247,9 @@ def _advisory_result_from_hit(hit: Dict[str, Any], score: float, crop: str) -> O
         "score": score,
         "doc_id": str(hit.get("doc_id") or "").strip(),
         "chunk_id": str(hit.get("chunk_id") or hit.get("_id") or "").strip(),
+        # ICAR (Kisan Sarathi) advisories carry their POP id; it and the provider feed docs-pipeline's usage table.
+        "pop_id": place.get("pop_id"),
+        "provider_id": str(hit.get("provider_id") or hit.get("instance") or "").strip(),
         "source": str(hit.get("origin") or "").strip(),
         "origin": str(hit.get("origin") or "").strip().lower(),
         # Instance label from the provider (its display name, e.g. "ICAR - Kisan Sarathi"); shown ahead of the title.
@@ -609,6 +614,16 @@ def _log_results(
     )
 
 
+# (event id, question id) of the running search_advisory call, for the POP usage posts.
+_usage_call: ContextVar[Optional[tuple]] = ContextVar("advisory_usage_call", default=None)
+
+
+def _post_usage(**event: Any) -> None:
+    call = _usage_call.get()
+    if call:
+        advisory_usage.post({"event_id": call[0], "question_id": call[1], **event})
+
+
 def _no_results_message(query: str, status: str, message: str) -> str:
     if status and status not in ("success", "not_found") and message:
         return message
@@ -657,6 +672,7 @@ async def _run_search(
     status = str(search_ctx.get("status") or "").strip().lower()
     message = str(search_ctx.get("message") or "").strip()
     _log_results(results, search_ctx, status, requery=requery)
+    _post_usage(search_no=1 if requery else 0, returned=advisory_usage.passage_refs(results))
     return results, search_ctx, status, message
 
 
@@ -758,6 +774,8 @@ async def search_advisory(
     if image_url and image_url.strip():
         return await analyze_crop_image(ctx, image_url)
     _note_question(ctx, None, None)  # set again below only when this answer ends with a question to the farmer
+    event_id = uuid.uuid4().hex
+    _usage_call.set((event_id, str(getattr(ctx.deps, "question_id", None) or event_id)))
     query = to_english(query)
     days = _clean_days(days_after_sowing)
     season_value = normalize_season(season)
@@ -888,6 +906,7 @@ def _answer(
     """The advice and its search notes, then the follow-up question to end the answer with (if any)."""
     top = _top_results(results, limit)
     lf_update_current_observation(metadata=knowledge_provider.sent_metrics(top))
+    _post_usage(used=advisory_usage.passage_refs(top))
     notes = format_search_notes(
         search_ctx, days, location=location, place=place, results=top, season=season, crop=crop,
         # Nothing about the place while it is still to be asked, or while the crop is not known yet.
