@@ -9,7 +9,7 @@ from pydantic_ai import AgentRunResultEvent
 import json
 import os
 import re
-from agents.voice import VOICE_AGENT, VOICE_USE_CASE, voice_agent
+from agents.voice import ASSISTANT_AGENT, VOICE_AGENT, VOICE_USE_CASE, voice_agent
 from agents.deps import FarmerContext
 from agents.model_registry import get_registry
 from agents.skill_policy import SkillState
@@ -170,6 +170,7 @@ async def stream_voice_message(
     *,
     emit_partial: bool = True,
     session_state: dict | None = None,
+    agent: str = VOICE_AGENT,
 ) -> AsyncGenerator[str, None]:
     """Async generator for streaming voice messages using run_stream_events()."""
     history = clean_voice_history(history)
@@ -178,7 +179,7 @@ async def stream_voice_message(
     session_state = session_state or {}
     deps = FarmerContext(
         channel="voice",
-        skills=SkillState(agent=VOICE_AGENT),
+        skills=SkillState(agent=agent),
         query=query,
         session_id=session_id,
         question_id=voice_qid,
@@ -202,10 +203,12 @@ async def stream_voice_message(
     deps.feedback_prompt_seen = _feedback_prompt_seen(trimmed_history)
 
     is_first_message = _is_first_user_message(history)
-    turn_prefix = _turn_prefix(language_code, is_first_message)
+    # The assistant profile is not a call: no hold message, recording disclaimer or delay apology.
+    is_call = agent != ASSISTANT_AGENT
+    turn_prefix = _turn_prefix(language_code, is_first_message) if is_call else ""
     delay_deadline = (
         asyncio.get_running_loop().time() + settings.voice_delay_message_after_seconds
-        if settings.voice_delay_message_enabled
+        if settings.voice_delay_message_enabled and is_call
         else None
     )
 

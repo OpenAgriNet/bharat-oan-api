@@ -175,11 +175,12 @@ def call(monkeypatch):
     monkeypatch.setattr(service, 'save_changed_state', save)
     monkeypatch.setattr(voice_agent_module, 'format_vector_schemes_prompt_block',
                         lambda: {'vector_schemes_bullets': '', 'vector_schemes_identifiers': '', 'vector_scheme_count': 0})
-    state = SimpleNamespace(script=[], requests=0, prompts=[])
+    state = SimpleNamespace(script=[], requests=0, prompts=[], tools=[])
 
     async def stream(messages, info):
         state.requests += 1
         state.prompts.append(messages)
+        state.tools.append({tool.name for tool in info.function_tools})
         reply = state.script.pop(0)
         if isinstance(reply, tuple):
             _, name, args = reply
@@ -323,3 +324,58 @@ def test_saved_history_drops_the_ffs_snapshot_but_keeps_the_transcript():
     assert message == '**User:** "haan"\n**FFS workflow:** ' + str({'stage': 'otp_sent'})
     saved = clean_voice_history([ModelRequest(parts=[UserPromptPart(content=message)])])
     assert saved[0].parts[0].content == '**User:** "haan"'
+
+
+# X-Call-Type: assistant selects the assistant profile (Bharati without call behaviour); no header keeps voice.
+def _post(call, text='hello', **headers):
+    body = {'model': 'x', 'stream': True, 'messages': [{'role': 'user', 'content': text}]}
+    return call.client.post('/api/v1/chat/completions', headers={**call.headers, **headers}, json=body)
+
+
+def test_call_type_default_voice(call):
+    call.headers['X-Language'] = 'en'
+    call.script = ['Hello.']
+    frames = _frames(_post(call))
+    assert 'Where are you calling from?' in str(call.prompts[-1])
+    assert 'submit_feedback' in call.tools[-1] and 'mock_transaction_lookup' not in call.tools[-1]
+    assert frames[-1]['audio'] != 'Hello.'  # first-turn hold/recording notices still lead the reply
+
+
+def test_call_type_assistant_selects_agent(call):
+    call.headers['X-Language'] = 'en'
+    call.script = ['Hello.']
+    frames = _frames(_post(call, **{'X-Call-Type': ' Assistant '}))
+    prompt = str(call.prompts[-1])
+    assert 'Who runs this service?' in prompt and 'Where are you calling from?' not in prompt
+    assert 'mock_transaction_lookup' in call.tools[-1] and 'submit_feedback' not in call.tools[-1]
+    assert frames[-1] == {'audio': 'Hello.', 'end_interaction': False, 'language': 'en'}
+    assert all(f['audio'] == 'Hello.' for f in frames)  # no hold message or recording disclaimer
+
+
+def test_call_type_assistant_common_prompt_names_the_language(call):
+    call.headers['X-Language'] = 'bn'
+    call.script = ['নমস্কার']
+    _post(call, **{'X-Call-Type': 'assistant'})
+    assert 'Answer every turn in Bengali' in str(call.prompts[-1])
+
+
+def test_call_type_invalid_400(call):
+    assert _post(call, **{'X-Call-Type': 'foo'}).status_code == 400
+
+
+def test_switching_call_type_drops_assistant_skills(call):
+    call.headers['X-Language'] = 'en'
+    call.script = [('tool', 'mock_transaction_lookup', {'transaction_id': 'AB1234'}), 'Out for delivery.',
+                   'Hello again.']
+    _post(call, 'order AB1234', **{'X-Call-Type': 'assistant'})
+    _post(call, 'hello')
+    assert 'mock_transaction_lookup' not in call.tools[-1]
+
+
+def test_assistant_never_ends_interaction(call):
+    call.headers['X-Language'] = 'en'
+    call.script = ['Happy to help.', 'Anytime, I am here whenever you need help.']
+    _post(call, 'hello', **{'X-Call-Type': 'assistant'})
+    frames = _frames(_post(call, 'thanks, bye', **{'X-Call-Type': 'assistant'}))
+    assert frames[-1]['end_interaction'] is False
+    assert all('submit_feedback' not in tools for tools in call.tools)
