@@ -31,7 +31,7 @@ place -- read that first when picking a capability back up.
 | Mandi prices (agmarknet) | **Done** — [plan](mandi/plan.md) · [try it](mandi/quick-try.md) |
 | Weather (mausamgram) | **Built, blocked on the provider** — [plan](weather/plan.md) · [try it](weather/quick-try.md) |
 | PM-KISAN — Grievance + SchemeApplication | **Built, proven against a mock only** — [plan](pmkisan/plan.md) · [try it](pmkisan/quick-try.md) · [open TODOs](pmkisan/plan.md#open-todos) |
-| PMFBY — Grievance | **Wired up, provider never reached** — [plan](pmfby/plan.md) · [open TODOs](pmfby/plan.md#open-todos) |
+| PMFBY — Grievance + SchemeApplication | **Grievance verified against the real provider; insurance reads blocked on PMFBY** — [plan](pmfby/plan.md) · [open TODOs](pmfby/plan.md#open-todos) |
 | SATHI seed availability | **Built, verified end to end locally** — [plan](sathi/plan.md) · [try it](sathi/quick-try.md) · [open TODOs](sathi/plan.md#open-todos) |
 | Soil Health Card | **Built, verified end to end locally** — [plan](shc/plan.md) · [try it](shc/quick-try.md) · [open TODOs](shc/plan.md#open-todos) |
 | GFR fertilizer recommendation | **Built, verified end to end locally** — [plan](gfr/plan.md) · [try it](gfr/quick-try.md) · [open TODOs](gfr/plan.md#open-todos) |
@@ -49,8 +49,9 @@ returned no prices until 2026-11-23, is in [discovery.md](discovery.md).
 
 Every capability above ships behind a per-capability flag that defaults to `v1`
 in code; the local stack sets all eight to `v2` — see *What the local stack
-runs on* below. PM-KISAN is blocked on one thing — a run against the real host. PMFBY is blocked on two values nobody has
-given us: its base URL and its login URL.
+runs on* below. PM-KISAN is blocked on one thing — a run against the real host. PMFBY's base URL and login URLs arrived on
+2026-12-02 and its grievance half is verified against the provider; what remains is test data PMFBY has not given
+us — see [its open TODOs](pmfby/plan.md#open-todos).
 
 Four of the open items across the two plans are the same kind of work — gaps
 in the published `Grievance` and `SchemeApplication` packs, not in our code.
@@ -118,7 +119,8 @@ the switch:
 | KCC | works — OTP, status, repeated select |
 | AIF — loan + grievance | works |
 | PM-KISAN — status | works. Its OTP is **four** digits, not six |
-| PMFBY — status + grievance | works |
+| PMFBY — grievance | reading a ticket works; filing reaches the provider and is refused for want of a real application number |
+| PMFBY — policy and claim status | **blocked** — the reads need a farmerID, and the call that produces it answers 504 on staging and does not know our farmer on production |
 | KHC — filing + status | works — the farmer is answered with the grievance number the desk returned and its real status |
 | SATHI | **blocked** — adapter answers `NET_ENTITY_NOT_FOUND`, item 3 below |
 | SHC | **blocked** — `discover found no shc-reports resource`, item 3 below |

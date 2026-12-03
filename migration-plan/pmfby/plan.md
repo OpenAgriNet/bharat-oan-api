@@ -1,4 +1,12 @@
-# PMFBY: v1 -> v2, against a mock provider
+# PMFBY: v1 -> v2
+
+**As of 2026-12-03 this is no longer against a mock.** Credentials arrived on
+2026-12-02 and every claim below has been re-tested against
+`pmfbydemo.amnex.co.in` and `pmfby.gov.in`. Reading a grievance works; filing
+reaches the provider and is refused only for want of a real application number;
+policy and claim status are blocked on test data PMFBY has not given us. The
+mock sections are kept because CI still uses them, and because several of the
+day's faults were invisible to a mock that implemented the same wrong contract.
 
 PMFBY (Pradhan Mantri Fasal Bima Yojana — crop insurance) shares the
 `Grievance` plugin and pack with PM-KISAN, which is migrated and documented in
