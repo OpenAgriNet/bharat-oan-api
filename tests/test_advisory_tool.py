@@ -1230,3 +1230,56 @@ class TestCropGuard:
         history = self._earlier_answer() + [_user("how to manage mealybugs")]
         with pytest.raises(ModelRetry):
             asyncio.run(sa.search_advisory(_ctx(history), "mealybug management", crop="Coffee"))
+
+
+@pytest.fixture
+def logged(monkeypatch):
+    """Every Langfuse metadata key search_advisory wrote, merged like the span attributes are."""
+    meta = {}
+    monkeypatch.setattr(sa, "lf_update_current_observation", lambda **kw: meta.update(kw.get("metadata") or {}))
+    return meta
+
+
+def _relevant_ids(logged):
+    return [chunk["chunk_id"] for chunk in logged["relevant_chunks"]]
+
+
+class TestLangfuseMetrics:
+    def test_the_lgd_codes_sent_with_the_search_are_in_the_metadata(self, kp, logged):
+        kp.response = _respond([_located()], **NO_DAYS)
+        asyncio.run(sa.search_advisory(CTX, "aphids in wheat", crop="Wheat", season="Rabi", state="Uttar Pradesh", district="Agra"))
+        agra = sa.resolve_place("Uttar Pradesh", "Agra")
+        assert agra.state_code and agra.district_code
+        assert (logged["state_lgd_code"], logged["district_lgd_code"]) == (agra.state_code, agra.district_code)
+
+    def test_no_lgd_codes_when_the_place_is_unknown(self, kp, logged):
+        kp.response = _respond([_chunk("c1", "Rabi")], **NO_DAYS)
+        asyncio.run(sa.search_advisory(CTX, "aphids in wheat", crop="Wheat", season="Rabi"))
+        assert logged["state_lgd_code"] is None and logged["district_lgd_code"] is None
+
+    def test_found_passages_and_the_top_ones_given_to_the_model(self, kp, logged):
+        kp.response = _respond([_chunk(f"c{i}", "Rabi", doc_id=f"d{i}") for i in range(1, 5)], **NO_DAYS)
+        out = asyncio.run(sa.search_advisory(CTX, "aphids in wheat", crop="Wheat", season="Rabi", top_k=2))
+        assert "(c2)" in out and "(c3)" not in out
+        assert logged["hit_count"] == 4 and _relevant_ids(logged) == ["c1", "c2", "c3", "c4"]
+        assert "Scout for aphids (c1)" in logged["relevant_chunks"][0]["text"]
+        assert "Source:" not in logged["relevant_chunks"][0]["text"]  # the creator's name stays out of Langfuse
+        assert logged["sent_count"] == 2 and logged["used_chunk_ids"] == ["c1", "c2"] and logged["doc_ids"] == ["d1", "d2"]
+
+    def test_no_results_sends_nothing(self, kp, logged):
+        kp.response = _respond([])
+        asyncio.run(sa.search_advisory(CTX, "something odd", crop="Wheat"))
+        assert logged["hit_count"] == 0 and logged["relevant_chunks"] == []
+        assert logged["sent_count"] == 0 and logged["used_chunk_ids"] == []
+
+    def test_a_requery_adds_its_passages_and_the_answered_ones_stay_relevant(self, kp, logged):
+        # The requery finds only another crop's passage, so the answer still uses the first search's c1.
+        kp.queue = [
+            _respond([_chunk("c1", "Rabi")]),
+            _respond([_chunk("c1", "Rabi"), _chunk("s9", "Zaid", crop="Sorghum")], **NO_DAYS),
+        ]
+        out = asyncio.run(sa.search_advisory(CTX, "aphids in wheat", crop="Wheat", season="Zaid"))
+        assert len(kp.requests) == 2 and "(c1)" in out
+        assert logged["used_chunk_ids"] == ["c1"]
+        assert _relevant_ids(logged) == ["c1", "s9"] and logged["hit_count"] == 2  # c1 counted once
+

@@ -89,11 +89,16 @@ async def search_documents(query: str, top_k: int = 10) -> str:
     if error:
         return error
     hits = [
-        hit for hit in data.get("hits") or []
+        {**hit, "score": knowledge_provider.hit_score(hit, data)} for hit in data.get("hits") or []
         if isinstance(hit, dict) and hit.get("text")
         and (hit.get("document_kind") or hit.get("type")) != "video"
     ]
-    lf_update_current_observation(metadata={"tool": "documents.search", "hit_count": len(hits)})
+    # Every usable hit is given to the model, so found and sent are the same passages.
+    lf_update_current_observation(metadata={
+        "tool": "documents.search",
+        **knowledge_provider.found_metrics(hits),
+        **knowledge_provider.sent_metrics(hits),
+    })
     return _format_documents(hits)
 
 
@@ -117,7 +122,8 @@ async def search_schemes(query: str, top_k: int = 10, scheme_code: Optional[str]
 
 
 def _format_schemes(data: dict, query: str, scheme_code: str) -> str:
-    results, search_ctx = _parse_scheme_search_response(data)
+    found, search_ctx = _parse_scheme_search_response(data)
+    results = found
     resolved_code = scheme_code or search_ctx.get("resolved_scheme_code", "").lower()
     if resolved_code:
         results = [hit for hit in results if hit["scheme_code"] == resolved_code]
@@ -128,13 +134,8 @@ def _format_schemes(data: dict, query: str, scheme_code: str) -> str:
     lf_update_current_observation(metadata={
         "tool": "scheme.search",
         "network_status": status or None,
-        "hit_count": len(results),
-        "doc_ids": list(dict.fromkeys(r["doc_id"] for r in results if r["doc_id"])),
-        "chunk_ids": [r["chunk_id"] for r in results if r["chunk_id"]],
-        "chunks": [
-            {key: result[key] for key in ("doc_id", "chunk_id", "scheme_code", "section", "score", "source")}
-            for result in results
-        ],
+        **knowledge_provider.found_metrics(found),
+        **knowledge_provider.sent_metrics(results),
     })
     if not results:
         message = search_ctx.get("message") if status == "scheme_unavailable" else None

@@ -7,7 +7,7 @@ call `search` with a KP search body.
 import asyncio
 import os
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -119,3 +119,35 @@ def context_strings(context: Optional[Dict[str, Any]]) -> Dict[str, str]:
             continue
         out[key] = ("true" if value else "false") if isinstance(value, bool) else str(value)
     return out
+
+
+# Per-passage fields kept in Langfuse `relevant_chunks`; empty ones are dropped.
+_CHUNK_FIELDS = ("chunk_id", "doc_id", "score", "scheme_code", "section", "crop", "text")
+
+
+def _chunk_id(result: Dict[str, Any]) -> str:
+    return str(result.get("chunk_id") or result.get("_id") or "")
+
+
+def found_metrics(found: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Langfuse metadata for the passages KP returned: count, their IDs and the passages themselves."""
+    chunks = []
+    for result in found:
+        chunk = {key: result.get(key) for key in _CHUNK_FIELDS if result.get(key) not in (None, "")}
+        if _chunk_id(result):
+            chunk["chunk_id"] = _chunk_id(result)
+        chunks.append(chunk)
+    return {
+        "hit_count": len(found),
+        "chunk_ids": [_chunk_id(r) for r in found if _chunk_id(r)],
+        "relevant_chunks": chunks,
+    }
+
+
+def sent_metrics(sent: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Langfuse metadata for the passages given to the model: count, their IDs and their source documents."""
+    return {
+        "sent_count": len(sent),
+        "used_chunk_ids": [_chunk_id(r) for r in sent if _chunk_id(r)],
+        "doc_ids": list(dict.fromkeys(str(r["doc_id"]) for r in sent if r.get("doc_id"))),
+    }

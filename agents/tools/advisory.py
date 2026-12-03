@@ -281,6 +281,13 @@ def _same_words(a: str, b: str) -> bool:
 _TRAILING_SOURCE = re.compile(r"\n+Source:[^\n]*\s*$")
 
 
+def _found_metrics(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Langfuse metadata for the passages KP returned, without the trailing Source line (it names a user)."""
+    return knowledge_provider.found_metrics(
+        [{**r, "text": _TRAILING_SOURCE.sub("", r["text"]).rstrip()} for r in results]
+    )
+
+
 def format_advisory_results(results: List[Dict[str, Any]], query: str) -> str:
     """Format passages with document attribution from the index."""
     blocks = []
@@ -592,9 +599,10 @@ def _log_results(
             "has_day_range": search_ctx.get("has_day_range") or None,
             "days_matched": search_ctx.get("days_matched") or None,
             "has_location_specific": search_ctx.get("has_location_specific") or None,
-            "hit_count": len(results),
-            "doc_ids": list(dict.fromkeys(r["doc_id"] for r in results if r["doc_id"])),
-            "chunk_ids": [r["chunk_id"] for r in results if r["chunk_id"]],
+            # A requery's passages are logged with the first search's, once the requery is done.
+            **({} if extra.get("requery") else _found_metrics(results)),
+            # Nothing given to the model yet; _answer overwrites these when it answers.
+            **knowledge_provider.sent_metrics([]),
             "seasons_in_chunks": explicit_seasons(results),
             **extra,
         }
@@ -635,7 +643,12 @@ async def _run_search(
         input={"query": query, "crop": crop or None, "days_after_sowing": days, "season": season or None, "top_k": top_k,
                "state_lgd_code": place.state_code if place else None,
                "district_lgd_code": place.district_code if place else None},
-        metadata={"tool": "advisory.search", "category": KNOWLEDGE_ADVISORY_CATEGORY},
+        metadata={
+            "tool": "advisory.search",
+            "category": KNOWLEDGE_ADVISORY_CATEGORY,
+            "state_lgd_code": place.state_code if place else None,
+            "district_lgd_code": place.district_code if place else None,
+        },
     )
     data, error = await _post_search(payload)
     if data is None:
@@ -812,6 +825,9 @@ async def search_advisory(
         )
         chunks2 = relevant_for_crop(results2 or [], crop_hint, query)[0] if crop_name else list(results2 or [])
         seen += results2 or []
+        # Every passage KP returned for this question, each once (the requery may return the same ones).
+        unique = {r.get("chunk_id") or f"#{i}": r for i, r in enumerate(seen)}
+        lf_update_current_observation(metadata=_found_metrics(list(unique.values())))
         if results2 is not None and chunks2:
             chunks, search_ctx = chunks2, search_ctx2
             season_ok = [r for r in chunks if season_matches(r, season_value)] if season_value else chunks
@@ -871,6 +887,7 @@ def _answer(
 ) -> str:
     """The advice and its search notes, then the follow-up question to end the answer with (if any)."""
     top = _top_results(results, limit)
+    lf_update_current_observation(metadata=knowledge_provider.sent_metrics(top))
     notes = format_search_notes(
         search_ctx, days, location=location, place=place, results=top, season=season, crop=crop,
         # Nothing about the place while it is still to be asked, or while the crop is not known yet.

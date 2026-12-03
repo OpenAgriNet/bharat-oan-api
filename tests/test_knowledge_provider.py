@@ -88,3 +88,29 @@ def test_bad_search_response_shape_is_a_transport_failure(fake_kp, data):
     fake_kp["search_body"] = data
     with pytest.raises(kp.KnowledgeProviderError, match="invalid"):
         asyncio.run(kp.search({"query": "a"}))
+
+
+def test_found_metrics_keep_passage_text_and_skip_missing_ids():
+    found = [
+        {"chunk_id": "c1", "doc_id": "d1", "score": 0.9, "text": "Apply neem oil.", "section": ""},
+        {"_id": "c2", "text": "No doc id here."},
+        {"text": "No ids at all."},
+    ]
+    metrics = kp.found_metrics(found)
+    assert metrics["hit_count"] == 3
+    assert metrics["chunk_ids"] == ["c1", "c2"]
+    assert metrics["relevant_chunks"] == [
+        {"chunk_id": "c1", "doc_id": "d1", "score": 0.9, "text": "Apply neem oil."},
+        {"chunk_id": "c2", "text": "No doc id here."},
+        {"text": "No ids at all."},
+    ]
+
+
+def test_sent_metrics_list_each_source_document_once():
+    sent = [{"chunk_id": "c1", "doc_id": "d1"}, {"chunk_id": "c2", "doc_id": "d1"}, {"chunk_id": "c3", "doc_id": "d2"}]
+    assert kp.sent_metrics(sent) == {"sent_count": 3, "used_chunk_ids": ["c1", "c2", "c3"], "doc_ids": ["d1", "d2"]}
+
+
+def test_metrics_for_no_results():
+    assert kp.found_metrics([]) == {"hit_count": 0, "chunk_ids": [], "relevant_chunks": []}
+    assert kp.sent_metrics([]) == {"sent_count": 0, "used_chunk_ids": [], "doc_ids": []}
