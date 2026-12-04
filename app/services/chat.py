@@ -268,7 +268,7 @@ async def _finalize_chat_turn(
         final_route_decision,
         fallback_used=fallback_used,
         fallback_from=ctx.route_decision.route if fallback_used else None,
-    )
+    ) | ctx.deps.advisory_trace_metadata()
 
     if ctx.trace_id and fallback_used:
         await _record_chat_turn(
