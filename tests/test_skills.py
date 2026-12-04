@@ -176,6 +176,7 @@ def test_agent_variants_replace_both_summary_and_body(tmp_path):
         m['agents']['voice'] = {**copy.deepcopy(m['agents']['chat']), 'enabled_skills': ['mandi.prices'],
                                 'languages': ['en'], 'skill_variants': {'mandi.prices': 'voice'},
                                 'preloaded_skills': 'all'}
+        m['agents'].pop('assistant', None)  # it shares voice's skill texts, which this test replaces with a stub
         folder = root / 'skills/mandi/prices/voice'
         folder.mkdir(exist_ok=True)
         (folder / 'prices_en.md').write_text('---\nsummary: Spoken mandi prices\n---\nVoice instructions only\n')

@@ -1,5 +1,9 @@
 # Skill catalogue, dependencies and agent defaults. Implementations stay in agents/tools.
 skills:
+  # Assistant profile only (agents.assistant in this file): mock ID lookups; the records are in the skill text.
+  transaction.lookup:
+    prompt_dir: skills/transaction/lookup
+    tools: []
   ffs.booking:
     prompt_dir: skills/ffs/booking
     tools:
@@ -235,7 +239,7 @@ agents:
       smam.status, bihar_schemes.status, aif.status, kcc.status, khc.grievances, feedback.collect,
       ffs.booking]
     preloaded_skills: all
-    skill_bindings:
+    skill_bindings: &voice_skill_bindings
       documents.search:
         tools: [search_documents, search_terms]
       crop.advice:
@@ -261,3 +265,20 @@ agents:
         requires: [status.context]
       kcc.status:
         requires: [status.context]
+
+  # Personal-assistant profile on the voice surface (POST /v1/assistant/chat/completions). Bharati's voice persona, skills and
+  # slot layout without call behaviour: no feedback.collect (so end_interaction is never set), no call/helpline
+  # wording, plus the mock transaction.lookup skill. One prompt per language, written in that language.
+  assistant:
+    prompt_dir: assistant
+    prompt_stem: assistant
+    skill_variant: voice
+    layout: slots
+    languages: [bn, en, gu, hi, kn, ml, mr, od, pa, ta, te]
+    # Advisory skills plus the sandbox transaction.lookup. Real-user status, grievance and booking skills (OTP or ID
+    # checks on real records: PM-KISAN, PMFBY, SHC, SMAM, AIF, KCC, Bihar schemes, KHC, FFS) are left out of the demo.
+    enabled_skills: [documents.search, crop.advice, videos.search, schemes.information,
+      schemes.bihar, location.resolve, mandi.prices, weather.forecast, pm_kisan.installments,
+      fertilizer.recommendations, seeds.availability, transaction.lookup]
+    preloaded_skills: all
+    skill_bindings: *voice_skill_bindings

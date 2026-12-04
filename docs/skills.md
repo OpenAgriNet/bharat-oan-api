@@ -90,6 +90,45 @@ and preloads. Its `prompt_dir` points to its own Agrinet files. An optional
 and body; it must cover every language used by that agent. The tool bindings stay
 shared. The chat branch does **not** merge or deploy the separate voice backend.
 
+## Assistant profile (`POST /api/v1/assistant/chat/completions`)
+
+A second route next to the voice endpoint, with the same headers, body and `{audio, end_interaction, language}`
+output. `app/assistant/router.py` calls the voice handler unchanged; `app/assistant/profile.py` marks the request
+(a context variable, set only while the handler runs and while each streamed chunk is produced) and wraps three
+names in `app/voice/service.py` (`SkillState`, `_turn_prefix`, `settings`) so a marked request uses the
+manifest's `assistant` agent and skips the call notices. Voice requests are never marked. The app refuses to start
+if one of those names disappears from `app/voice/service.py`. Nothing in `app/voice` is changed.
+
+- Manifest agent `assistant`: voice's skill texts (`skill_variant: voice`), slot layout and bindings (YAML alias
+  of voice's), with only the advisory skills (documents, crop advice, videos, schemes, Bihar schemes, location,
+  mandi, weather, PM-KISAN installment announcement, fertilizer, seeds) plus `transaction.lookup`. Real-user
+  status, grievance and booking skills (PM-KISAN, PMFBY, SHC, SMAM, AIF, KCC, Bihar scheme status, KHC, FFS) and
+  `feedback.collect` are left out; their real tools (OTP checks on real records) never run. The sandbox skill
+  below plays those flows instead.
+  Without the feedback skill nothing sets `end_interaction`.
+- Prompts `assets/prompts/assistant/assistant_<language>.md`: one file per language, each in its own language
+  (bn, en, gu, hi, kn, ml, mr, od, pa, ta, te),
+  derived from `voice_<language>.md` with the call parts cut (feedback slots, "where are you calling from",
+  helpline, end-of-call handling, phone hold wording). Bharati's persona and rules are unchanged.
+- No first-turn hold message, recording disclaimer or delay apology.
+- Language switch: the session starts in the `X-Language` language. If the farmer speaks a whole message in another
+  language and the model is at least 70 percent sure which, it asks once in that language and switches on yes;
+  below that it stays put. The response's `language` field still echoes `X-Language` (no code change).
+- `transaction.lookup` (assistant only; one file, `voice/lookup_en.md`, the other languages are
+  symlinks to it): **prompt only, no tool** (`tools: []`). A full sandbox, section "TRANSACTION LOOKUP AND
+  BOOKING": the first such request of a conversation gets one sentence saying this is a sandbox environment, then
+  the flow runs as the live service would. Status by ID (`OR` orders, `AP` applications, `PY` payments, `BK`
+  bookings, `GR` grievances; six seeded records), new bookings, orders, applications and grievances (read back,
+  confirm, next ID such as BK4410, OR1030, AP2050, GR7001), UPI payment (PY3310 on), cancel or reschedule, and
+  the farmer's own PM-KISAN, PMFBY, KCC, soil health card, SMAM and AIF status (asks a mobile number and an OTP,
+  accepts any, answers from a sandbox record). Sandbox rates for prices. Records created in a conversation are
+  kept only in the conversation history (no storage). Never refuses (assistant prompt rule 13). All of it rests
+  on the model following the prompt (no code check).
+
+A request without the header behaves exactly as before (`tests/test_voice_surface.py` pins the voice prompt
+hashes). Tests: `tests/test_assistant_profile.py` and the assistant route
+tests in `tests/test_voice_surface.py`.
+
 ## Validation
 
 ```sh

@@ -142,7 +142,10 @@ if settings.voice_route_enabled:
     # deployment never loads the voice agent.
     from app.voice.completion_telemetry import CompletionTelemetryMiddleware  # noqa: E402
     from app.voice.router import router as voice_router  # noqa: E402
+    from app.assistant.router import router as assistant_router  # noqa: E402
 
     app.include_router(voice_router, prefix=settings.api_prefix)
+    # Same pipeline, assistant profile (no call behaviour): POST {api_prefix}/v1/assistant/chat/completions.
+    app.include_router(assistant_router, prefix=settings.api_prefix)
     # Outermost, so it also counts the 500 responses the server generates for errors.
     app = CompletionTelemetryMiddleware(app, path=f"{settings.api_prefix}{voice_router.prefix}/chat/completions")

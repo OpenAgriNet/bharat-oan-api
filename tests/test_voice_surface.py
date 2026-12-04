@@ -175,11 +175,12 @@ def call(monkeypatch):
     monkeypatch.setattr(service, 'save_changed_state', save)
     monkeypatch.setattr(voice_agent_module, 'format_vector_schemes_prompt_block',
                         lambda: {'vector_schemes_bullets': '', 'vector_schemes_identifiers': '', 'vector_scheme_count': 0})
-    state = SimpleNamespace(script=[], requests=0, prompts=[])
+    state = SimpleNamespace(script=[], requests=0, prompts=[], tools=[])
 
     async def stream(messages, info):
         state.requests += 1
         state.prompts.append(messages)
+        state.tools.append({tool.name for tool in info.function_tools})
         reply = state.script.pop(0)
         if isinstance(reply, tuple):
             _, name, args = reply
@@ -199,8 +200,10 @@ def call(monkeypatch):
     monkeypatch.setattr(service, 'get_registry', lambda: SimpleNamespace(
         get_model=lambda alias: model, get_fallback_alias=lambda alias: None,
         get_fallback_errors=lambda alias: (), get_timeout=lambda use_case: 30))
+    import app.assistant.router as assistant_router
     app = FastAPI()
     app.include_router(router.router, prefix='/api')
+    app.include_router(assistant_router.router, prefix='/api')
     state.client = TestClient(app)
     state.headers = {'X-Tenant-ID': 't', 'X-User-ID': 'u', 'X-Session-ID': 's1', 'X-Language': 'hi'}
     return state
@@ -323,3 +326,95 @@ def test_saved_history_drops_the_ffs_snapshot_but_keeps_the_transcript():
     assert message == '**User:** "haan"\n**FFS workflow:** ' + str({'stage': 'otp_sent'})
     saved = clean_voice_history([ModelRequest(parts=[UserPromptPart(content=message)])])
     assert saved[0].parts[0].content == '**User:** "haan"'
+
+
+# POST /api/v1/assistant/chat/completions: the same pipeline with the assistant profile (Bharati without call
+# behaviour); /api/v1/chat/completions stays the voice call.
+VOICE_PATH, ASSISTANT_PATH = '/api/v1/chat/completions', '/api/v1/assistant/chat/completions'
+
+
+def _post(call, text='hello', path=VOICE_PATH):
+    body = {'model': 'x', 'stream': True, 'messages': [{'role': 'user', 'content': text}]}
+    return call.client.post(path, headers=call.headers, json=body)
+
+
+def test_voice_route_keeps_call_profile(call):
+    call.headers['X-Language'] = 'en'
+    call.script = ['Hello.']
+    frames = _frames(_post(call))
+    assert 'Where are you calling from?' in str(call.prompts[-1])
+    assert 'submit_feedback' in call.tools[-1] and 'TRANSACTION LOOKUP' not in str(call.prompts[-1])
+    assert frames[-1]['audio'] != 'Hello.'  # first-turn hold/recording notices still lead the reply
+
+
+def test_assistant_route_selects_agent(call):
+    call.headers['X-Language'] = 'en'
+    call.script = ['Hello.']
+    frames = _frames(_post(call, path=ASSISTANT_PATH))
+    prompt = str(call.prompts[-1])
+    assert 'Who runs this service?' in prompt and 'Where are you calling from?' not in prompt
+    assert 'TRANSACTION LOOKUP' in prompt and 'submit_feedback' not in call.tools[-1]
+    assert frames[-1] == {'audio': 'Hello.', 'end_interaction': False, 'language': 'en'}
+    assert all(f['audio'] == 'Hello.' for f in frames)  # no hold message or recording disclaimer
+
+
+def test_assistant_route_non_streaming(call):
+    call.headers['X-Language'] = 'en'
+    call.script = ['Hello.']
+    body = {'model': 'x', 'stream': False, 'messages': [{'role': 'user', 'content': 'hello'}]}
+    response = call.client.post(ASSISTANT_PATH, headers=call.headers, json=body)
+    assert response.status_code == 200 and 'Hello.' in response.text and 'end_interaction' in response.text
+    assert 'TRANSACTION LOOKUP' in call.prompts[-1][-1].instructions
+
+
+def test_assistant_route_bengali_prompt_names_the_language(call):
+    call.headers['X-Language'] = 'bn'
+    call.script = ['নমস্কার']
+    _post(call, path=ASSISTANT_PATH)
+    assert 'বাংলায় উত্তর দিন' in str(call.prompts[-1])  # the Bengali prompt, not English
+
+
+def test_assistant_route_rejects_bad_language(call):
+    call.headers['X-Language'] = 'zz'
+    assert _post(call, path=ASSISTANT_PATH).status_code == 400
+
+
+def test_assistant_route_skips_delay_apology(call, monkeypatch):
+    from app.config import settings
+    from app.assistant.profile import _ProfileSettings, assistant_profile
+    monkeypatch.setattr(settings, 'voice_delay_message_enabled', True)
+    proxy = _ProfileSettings(settings)
+    assert proxy.voice_delay_message_enabled is True  # voice request: unchanged
+    with assistant_profile():
+        assert proxy.voice_delay_message_enabled is False and proxy.app_name == settings.app_name
+    assert proxy.voice_delay_message_enabled is True  # reset after the request
+
+
+def test_switching_routes_drops_assistant_skills(call):
+    call.headers['X-Language'] = 'en'
+    call.script = ['Your seed order is out for delivery.', 'Hello again.']
+    _post(call, 'order OR1024', path=ASSISTANT_PATH)
+    assert 'TRANSACTION LOOKUP' in call.prompts[-1][-1].instructions
+    _post(call, 'hello')
+    # The current turn's instructions are voice's again (older turns keep theirs in history).
+    current = call.prompts[-1][-1].instructions
+    assert 'TRANSACTION LOOKUP' not in current and 'Where are you calling from?' in current
+    assert 'submit_feedback' in call.tools[-1]
+
+
+def test_assistant_never_ends_interaction(call):
+    call.headers['X-Language'] = 'en'
+    call.script = ['Happy to help.', 'Anytime, I am here whenever you need help.']
+    _post(call, 'hello', path=ASSISTANT_PATH)
+    frames = _frames(_post(call, 'thanks, bye', path=ASSISTANT_PATH))
+    assert frames[-1]['end_interaction'] is False
+    assert all('submit_feedback' not in tools for tools in call.tools)
+
+
+def test_assistant_hooks_fail_loudly_if_voice_service_renames(monkeypatch):
+    import pytest as _pytest
+    import app.voice.service as service
+    from app.assistant import profile
+    monkeypatch.delattr(service, '_turn_prefix')
+    with _pytest.raises(RuntimeError, match='_turn_prefix'):
+        profile.install()
