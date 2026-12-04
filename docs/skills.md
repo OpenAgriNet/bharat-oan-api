@@ -103,7 +103,8 @@ if one of those names disappears from `app/voice/service.py`. Nothing in `app/vo
   of voice's), with only the advisory skills (documents, crop advice, videos, schemes, Bihar schemes, location,
   mandi, weather, PM-KISAN installment announcement, fertilizer, seeds) plus `transaction.lookup`. Real-user
   status, grievance and booking skills (PM-KISAN, PMFBY, SHC, SMAM, AIF, KCC, Bihar scheme status, KHC, FFS) and
-  `feedback.collect` are left out; the prompt says those need a real, verified user and are not in the demo.
+  `feedback.collect` are left out; their real tools (OTP checks on real records) never run. The sandbox skill
+  below plays those flows instead.
   Without the feedback skill nothing sets `end_interaction`.
 - Prompts `assets/prompts/assistant/assistant_<language>.md`: one file per language, each in its own language
   (bn, en, gu, hi, kn, ml, mr, od, pa, ta, te),
@@ -114,14 +115,15 @@ if one of those names disappears from `app/voice/service.py`. Nothing in `app/vo
   language and the model is at least 70 percent sure which, it asks once in that language and switches on yes;
   below that it stays put. The response's `language` field still echoes `X-Language` (no code change).
 - `transaction.lookup` (assistant only; one file, `voice/lookup_en.md`, the other languages are
-  symlinks to it): **prompt only, no tool** (`tools: []`). The skill text holds five demo records and the
-  rules; the model answers from them. Scope: this service's own records, ID = category prefix + four digits:
-  `OR` orders, `AP` service/subsidy applications, `PY` payments and refunds, `BK` bookings. Not PM-KISAN,
-  PMFBY, AIF, SMAM, FFS or grievances: those keep their own tools (assistant prompt rule 13). The first
-  transaction question of a conversation opens with a short demo notice (real records need the real farmer's
-  details; this is a demo environment, so it shows the demo flow) and offers the fitting demo ID (OR1024, AP2042,
-  AP2043, PY3304, BK4401); unknown or malformed IDs also get a demo ID offered. Read-only;
-  never invent a record. Matching the ID and refusing unknown ones rest on the model (no code check).
+  symlinks to it): **prompt only, no tool** (`tools: []`). A full sandbox, section "TRANSACTION LOOKUP AND
+  BOOKING": the first such request of a conversation gets one sentence saying this is a sandbox environment, then
+  the flow runs as the live service would. Status by ID (`OR` orders, `AP` applications, `PY` payments, `BK`
+  bookings, `GR` grievances; six seeded records), new bookings, orders, applications and grievances (read back,
+  confirm, next ID such as BK4410, OR1030, AP2050, GR7001), UPI payment (PY3310 on), cancel or reschedule, and
+  the farmer's own PM-KISAN, PMFBY, KCC, soil health card, SMAM and AIF status (asks a mobile number and an OTP,
+  accepts any, answers from a sandbox record). Sandbox rates for prices. Records created in a conversation are
+  kept only in the conversation history (no storage). Never refuses (assistant prompt rule 13). All of it rests
+  on the model following the prompt (no code check).
 
 A request without the header behaves exactly as before (`tests/test_voice_surface.py` pins the voice prompt
 hashes). Tests: `tests/test_assistant_profile.py` and the assistant route

@@ -33,7 +33,7 @@ def _assistant_file(lang):
 @pytest.mark.parametrize('lang', LANGS)
 def test_assistant_renders_all_languages(lang):
     prompt = _render(lang)
-    assert 'TRANSACTION LOOKUP' in prompt and 'OR1024' in prompt and 'BK4401' in prompt
+    assert 'TRANSACTION LOOKUP AND BOOKING' in prompt and 'OR1024' in prompt and 'BK4401' in prompt
 
 
 @pytest.mark.parametrize('lang', LANGS)
@@ -95,21 +95,22 @@ def test_transaction_skill_is_one_english_file():
 
 
 @pytest.mark.parametrize('lang', LANGS)
-def test_rule_13_scopes_transactions_and_keeps_scheme_workflows(lang):
-    # Rule 13 names what the mock lookup covers and hands real scheme status to its own workflows.
+def test_rule_13_sends_transactions_and_scheme_status_to_the_sandbox(lang):
+    # Rule 13 sends every transaction and the farmer's own scheme status to the sandbox flow.
     rule = next(line for line in _assistant_file(lang).splitlines() if line.startswith('13. '))
-    for name in ('OR', 'AP', 'PY', 'BK', '(GR)', 'PM-KISAN', 'PMFBY', 'AIF', 'SMAM'):
+    for name in ('(OR)', '(AP)', '(PY)', '(BK)', '(GR)', 'PM-KISAN', 'PMFBY', 'AIF', 'SMAM', 'TRANSACTION LOOKUP AND BOOKING'):
         assert name in rule, (lang, name)
 
 
-def test_transaction_workflow_covers_scope_records_and_limits():
+def test_transaction_workflow_is_a_full_sandbox():
     prompt = _render('en')
-    workflow = prompt[prompt.index('## TRANSACTION LOOKUP'):]
-    for phrase in ('What it covers', 'Not covered', 'PM-KISAN', 'Records', 'OR1024', 'AP2042', 'AP2043', 'PY3304',
-                   'BK4401', 'only these', 'Cannot change', 'Several IDs', 'failed', 'rejected', 'Demo notice',
-                   "real farmer's details", 'demo environment', 'demo flow', 'Demo IDs to offer',
-                   'once per conversation', 'GR5501', 'File a grievance', 'never refuse', 'GR7001'):
+    workflow = prompt[prompt.index('## TRANSACTION LOOKUP AND BOOKING'):]
+    for phrase in ('Sandbox notice', 'sandbox environment', 'once per conversation', 'Never refuse', 'OR1024',
+                   'AP2042', 'AP2043', 'PY3304', 'BK4401', 'GR5501', 'Book, order, apply or complain', 'BK4410',
+                   'OR1030', 'AP2050', 'GR7001', 'PY3310', 'Cancel or reschedule', 'OTP', 'PM-KISAN', 'PMFBY',
+                   'Sandbox rates', 'Remember', 'Not found'):
         assert phrase in workflow, phrase
+    assert 'needs a real, verified user' not in prompt and 'Cannot change' not in workflow
 
 
 def test_transaction_skill_is_prompt_only():
@@ -126,7 +127,7 @@ def test_transaction_skill_is_prompt_only():
 @pytest.mark.parametrize('lang', LANGS)
 def test_transaction_route_is_inside_the_tool_table(lang):
     prompt = _render(lang)
-    assert '|\n| Status of an order, application' in prompt  # previous row directly above, no blank line
+    assert '|\n| Check, book, order, apply for' in prompt  # previous row directly above, no blank line
 
 
 @pytest.mark.parametrize('lang', LANGS)
