@@ -114,7 +114,9 @@ if one of those names disappears from `app/voice/service.py`. Nothing in `app/vo
   symlinks to it): **prompt only, no tool** (`tools: []`). The skill text holds five demo records and the
   rules; the model answers from them. Scope: this service's own records, ID = category prefix + four digits:
   `OR` orders, `AP` service/subsidy applications, `PY` payments and refunds, `BK` bookings. Not PM-KISAN,
-  PMFBY, AIF, SMAM, FFS or grievances: those keep their own tools (assistant prompt rule 13). Read-only;
+  PMFBY, AIF, SMAM, FFS or grievances: those keep their own tools (assistant prompt rule 13). The first
+  transaction question of a conversation opens with a one-sentence sandbox notice (real records need a real,
+  verified user; this demo uses sandbox records), then the task continues. Read-only;
   never invent a record. Matching the ID and refusing unknown ones rest on the model (no code check).
 
 A request without the header behaves exactly as before (`tests/test_voice_surface.py` pins the voice prompt

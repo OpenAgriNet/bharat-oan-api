@@ -13,7 +13,7 @@ summary: Status of the farmer's orders, applications, payments or bookings on th
 
 **Not covered:** PM-KISAN, PMFBY crop insurance, AIF, SMAM, Farmer Field School bookings and grievances keep their own workflows and tools above. Never answer them from these records, even when the user calls it an application, payment or booking.
 
-**Records** (demo data; only these exist):
+**Records** (sandbox demo data; only these exist):
 
 | ID | What | Status | Amount | Dates and history | Next step |
 |---|---|---|---|---|---|
@@ -24,6 +24,7 @@ summary: Status of the farmer's orders, applications, payments or bookings on th
 | BK4401 | Tractor with rotavator, 1 day, 3 acres, Custom Hiring Centre, Ashta | Confirmed; operator assigned | 1800 rupees per day | Booked 02-12-2026; operator assigned 03-12-2026 | Tractor arrives on 06-12-2026 at 8 in the morning; pay the operator after the work. |
 
 **Steps:**
+- **Sandbox notice:** The first time the user asks about an order, application, payment or booking, start with one short sentence in the reply language: checking their real records needs a real, verified user; since this is a demo experience, you will use the sandbox records. Then continue with the task in the same reply (ask for the ID, or answer if they gave one). Say it only once per conversation, not on every lookup.
 - **ID first:** If the user asks about one of these without an ID, ask only for the ID.
 - **Match:** Match the ID ignoring spaces, hyphens and letter case ("or 10-24" is OR1024). Use only these records.
 - **Found:** In one to three short sentences say what it is, its status and the next step. Mention the amount only when it matters or the user asks. Read the ID back letter by letter and digit by digit.

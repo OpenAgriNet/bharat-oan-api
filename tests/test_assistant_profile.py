@@ -89,7 +89,8 @@ def test_transaction_workflow_covers_scope_records_and_limits():
     prompt = _render('en')
     workflow = prompt[prompt.index('## TRANSACTION LOOKUP'):]
     for phrase in ('What it covers', 'Not covered', 'PM-KISAN', 'Records', 'OR1024', 'AP2042', 'AP2043', 'PY3304',
-                   'BK4401', 'only these', 'Cannot change', 'Several IDs', 'failed', 'rejected'):
+                   'BK4401', 'only these', 'Cannot change', 'Several IDs', 'failed', 'rejected', 'Sandbox notice',
+                   'real, verified user', 'sandbox', 'once per conversation'):
         assert phrase in workflow, phrase
 
 
