@@ -106,16 +106,24 @@ def _get_recording_message(lang: str | None) -> str:
     return get_language(lang).recording_disclaimer
 
 
-def _turn_prefix(lang: str | None, is_first_message: bool) -> str:
+def _turn_prefix(lang: str | None, is_first_message: bool, is_call: bool = True) -> str:
     """Fixed text spoken ahead of the LLM's answer on the caller's first turn only:
-    the hold message, then the recording disclaimer. Later turns get no prefix."""
-    if not is_first_message:
+    the hold message, then the recording disclaimer. Later turns, and the assistant profile (not a call), get no
+    prefix."""
+    if not (is_first_message and is_call):
         return ""
     parts = []
     if settings.voice_hold_message_enabled:
         parts.append(get_language(lang).hold_message)
     parts.append(_get_recording_message(lang))
     return " ".join(p for p in parts if p)
+
+
+def _delay_deadline(is_call: bool) -> float | None:
+    """When the delay apology is due, or None when it is off or the profile is not a call (assistant)."""
+    if not (settings.voice_delay_message_enabled and is_call):
+        return None
+    return asyncio.get_running_loop().time() + settings.voice_delay_message_after_seconds
 
 
 _DELAY_ELAPSED = object()
@@ -205,12 +213,8 @@ async def stream_voice_message(
     is_first_message = _is_first_user_message(history)
     # The assistant profile is not a call: no hold message, recording disclaimer or delay apology.
     is_call = agent != ASSISTANT_AGENT
-    turn_prefix = _turn_prefix(language_code, is_first_message) if is_call else ""
-    delay_deadline = (
-        asyncio.get_running_loop().time() + settings.voice_delay_message_after_seconds
-        if settings.voice_delay_message_enabled and is_call
-        else None
-    )
+    turn_prefix = _turn_prefix(language_code, is_first_message, is_call)
+    delay_deadline = _delay_deadline(is_call)
 
     # On the first turn, send the fixed prefix before the model runs so the caller hears
     # something while the LLM and any tools work. Every later chunk repeats it at the front, because
