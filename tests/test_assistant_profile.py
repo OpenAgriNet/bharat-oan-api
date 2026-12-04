@@ -25,7 +25,7 @@ def _render(lang, agent='assistant'):
 @pytest.mark.parametrize('lang', LANGS)
 def test_assistant_renders_all_languages(lang):
     prompt = _render(lang)
-    assert 'mock_transaction_lookup' in prompt and 'TRANSACTION LOOKUP' in prompt
+    assert 'TRANSACTION LOOKUP' in prompt and 'OR1024' in prompt and 'BK4401' in prompt
 
 
 @pytest.mark.parametrize('lang', LANGS)
@@ -50,7 +50,7 @@ def test_assistant_excludes_feedback():
     from agents.skill_policy import SkillState
     state = SkillState(agent='assistant')
     assert 'feedback.collect' not in state.permitted and 'submit_feedback' not in state.allowed_tools
-    assert 'transaction.lookup' in state.active and 'mock_transaction_lookup' in state.visible
+    assert 'transaction.lookup' in state.active
     voice = SkillState(agent='voice')
     assert state.permitted == (voice.permitted - {'feedback.collect'}) | {'transaction.lookup'}
 
@@ -86,9 +86,20 @@ def test_rule_13_scopes_transactions_and_keeps_scheme_workflows(lang):
         assert name in rule, (lang, name)
 
 
-def test_transaction_workflow_covers_scope_statuses_and_limits():
+def test_transaction_workflow_covers_scope_records_and_limits():
     prompt = _render('en')
     workflow = prompt[prompt.index('## TRANSACTION LOOKUP'):]
-    for phrase in ('What it covers', 'Not covered', 'PM-KISAN', 'hint', 'related', 'history', 'Cannot change',
-                   'Several IDs', 'failed', 'rejected'):
+    for phrase in ('What it covers', 'Not covered', 'PM-KISAN', 'Records', 'OR1024', 'AP2042', 'AP2043', 'PY3304',
+                   'BK4401', 'only these', 'Cannot change', 'Several IDs', 'failed', 'rejected'):
         assert phrase in workflow, phrase
+
+
+def test_transaction_skill_is_prompt_only():
+    # No tool: the mock records live in the skill text (user choice, 2026-12-04).
+    from agents.skill_catalog import get_catalog
+    from agents.tools import TOOLS
+    assert get_catalog().manifest.skills['transaction.lookup'].tools == []
+    assert not any('transaction' in tool.name for tool in TOOLS)
+    for agent in ('chat', 'voice'):
+        from agents.skill_policy import SkillState
+        assert 'transaction.lookup' not in SkillState(agent=agent).permitted

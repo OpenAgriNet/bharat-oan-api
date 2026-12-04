@@ -6,7 +6,8 @@
 
 > **Changed after execution (2026-12-04):** no `assistant_common.md` and no `reply_language`: bn, gu, pa, od are
 > copies of the English prompt with the language name written in. The mock skill is one English file
-> (other languages symlink to it), and its scope and records were widened (OR/AP/PY/BK). See `docs/skills.md`.
+> (other languages symlink to it), its scope was widened (OR/AP/PY/BK), and it is prompt only:
+> no `mock_transaction_lookup` tool, the records are in the skill text. See `docs/skills.md`.
 
 **Architecture:** Additive only. New manifest agent reusing voice's skill texts and slot layout, with its own prompt files. A request header picks the agent; the `voice_agent` object, voice prompts, voice skills, catalog code, streaming and output format are not changed.
 

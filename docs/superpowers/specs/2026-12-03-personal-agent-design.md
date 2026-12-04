@@ -14,7 +14,8 @@ to this profile, for demos and tests before a real transaction backend exists.
 - New manifest agent `assistant`, selected per request; existing `voice` behaviour byte-identical.
 - Global prompt in 7 languages: en, hi, ta, kn, mr, te, ml. The other voice languages (bn, gu, pa, od) get the English
   prompt with their language name written in (no render-time variable).
-- Skill `transaction.lookup` with a deterministic mock tool; never visible to `chat` or `voice`.
+- Skill `transaction.lookup`, prompt only (records in the skill text, no tool; user, 2026-12-04); never visible to
+  `chat` or `voice`.
 
 ## Non-goals
 
@@ -49,9 +50,8 @@ to this profile, for demos and tests before a real transaction backend exists.
 - Per-language assistant prompts are derived from the existing translated `voice_{lang}.md` with the same cuts
   (feedback slots, End Interaction protocol, helpline/calling lines, "end the call" disambiguation, phone hold
   wording, language lock) — not fresh translations.
-- Mock data (Claude's call, generic until the user names the transaction): record fields
-  `id, type, status, amount, date, next_step` in `assets/mocks/transactions.json`; lookup normalises the ID
-  (upper-case, strip spaces/hyphens); unknown → `{"status": "not_found"}`.
+- Mock data: five records (OR orders, AP applications, PY payments, BK bookings) in the skill text itself; the
+  model matches the ID ignoring spaces, hyphens and case, and says not found for anything else.
 
 ## Left to the builder
 

@@ -1,10 +1,9 @@
 # Skill catalogue, dependencies and agent defaults. Implementations stay in agents/tools.
 skills:
-  # Assistant profile only (agents.assistant in this file): mock ID lookups, fixtures in assets/mocks.
+  # Assistant profile only (agents.assistant in this file): mock ID lookups; the records are in the skill text.
   transaction.lookup:
     prompt_dir: skills/transaction/lookup
-    tools:
-    - mock_transaction_lookup
+    tools: []
   ffs.booking:
     prompt_dir: skills/ffs/booking
     tools:

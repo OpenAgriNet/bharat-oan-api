@@ -337,7 +337,7 @@ def test_call_type_default_voice(call):
     call.script = ['Hello.']
     frames = _frames(_post(call))
     assert 'Where are you calling from?' in str(call.prompts[-1])
-    assert 'submit_feedback' in call.tools[-1] and 'mock_transaction_lookup' not in call.tools[-1]
+    assert 'submit_feedback' in call.tools[-1] and 'TRANSACTION LOOKUP' not in str(call.prompts[-1])
     assert frames[-1]['audio'] != 'Hello.'  # first-turn hold/recording notices still lead the reply
 
 
@@ -347,7 +347,7 @@ def test_call_type_assistant_selects_agent(call):
     frames = _frames(_post(call, **{'X-Call-Type': ' Assistant '}))
     prompt = str(call.prompts[-1])
     assert 'Who runs this service?' in prompt and 'Where are you calling from?' not in prompt
-    assert 'mock_transaction_lookup' in call.tools[-1] and 'submit_feedback' not in call.tools[-1]
+    assert 'TRANSACTION LOOKUP' in prompt and 'submit_feedback' not in call.tools[-1]
     assert frames[-1] == {'audio': 'Hello.', 'end_interaction': False, 'language': 'en'}
     assert all(f['audio'] == 'Hello.' for f in frames)  # no hold message or recording disclaimer
 
@@ -365,11 +365,14 @@ def test_call_type_invalid_400(call):
 
 def test_switching_call_type_drops_assistant_skills(call):
     call.headers['X-Language'] = 'en'
-    call.script = [('tool', 'mock_transaction_lookup', {'transaction_id': 'OR1024'}), 'Out for delivery.',
-                   'Hello again.']
+    call.script = ['Your seed order is out for delivery.', 'Hello again.']
     _post(call, 'order OR1024', **{'X-Call-Type': 'assistant'})
+    assert 'TRANSACTION LOOKUP' in call.prompts[-1][-1].instructions
     _post(call, 'hello')
-    assert 'mock_transaction_lookup' not in call.tools[-1]
+    # The current turn's instructions are voice's again (older turns keep theirs in history).
+    current = call.prompts[-1][-1].instructions
+    assert 'TRANSACTION LOOKUP' not in current and 'Where are you calling from?' in current
+    assert 'submit_feedback' in call.tools[-1]
 
 
 def test_assistant_never_ends_interaction(call):
