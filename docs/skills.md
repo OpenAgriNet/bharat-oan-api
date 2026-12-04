@@ -118,8 +118,9 @@ if one of those names disappears from `app/voice/service.py`. Nothing in `app/vo
   rules; the model answers from them. Scope: this service's own records, ID = category prefix + four digits:
   `OR` orders, `AP` service/subsidy applications, `PY` payments and refunds, `BK` bookings. Not PM-KISAN,
   PMFBY, AIF, SMAM, FFS or grievances: those keep their own tools (assistant prompt rule 13). The first
-  transaction question of a conversation opens with a one-sentence sandbox notice (real records need a real,
-  verified user; this demo uses sandbox records), then the task continues. Read-only;
+  transaction question of a conversation opens with a short demo notice (real records need the real farmer's
+  details; this is a demo environment, so it shows the demo flow) and offers the fitting demo ID (OR1024, AP2042,
+  AP2043, PY3304, BK4401); unknown or malformed IDs also get a demo ID offered. Read-only;
   never invent a record. Matching the ID and refusing unknown ones rest on the model (no code check).
 
 A request without the header behaves exactly as before (`tests/test_voice_surface.py` pins the voice prompt

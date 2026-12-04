@@ -24,14 +24,15 @@ summary: Status of the farmer's orders, applications, payments or bookings on th
 | BK4401 | Tractor with rotavator, 1 day, 3 acres, Custom Hiring Centre, Ashta | Confirmed; operator assigned | 1800 rupees per day | Booked 02-12-2026; operator assigned 03-12-2026 | Tractor arrives on 06-12-2026 at 8 in the morning; pay the operator after the work. |
 
 **Steps:**
-- **Sandbox notice:** The first time the user asks about an order, application, payment or booking, start with one short sentence in the reply language: checking their real records needs a real, verified user; since this is a demo experience, you will use the sandbox records. Then continue with the task in the same reply (ask for the ID, or answer if they gave one). Say it only once per conversation, not on every lookup.
-- **ID first:** If the user asks about one of these without an ID, ask only for the ID.
+- **Demo notice:** The first time the user asks about an order, application, payment or booking, say in one or two short sentences in the reply language: checking their real records needs the real farmer's details; since this is a demo environment, you will show them the demo flow, and they can use a demo ID to continue. Offer the demo ID that fits what they asked about (see Demo IDs to offer). Then continue in the same reply: if they already gave a demo ID, answer it. Say the notice only once per conversation, not on every lookup.
+- **Demo IDs to offer:** order: OR1024. Application: AP2042 or AP2043. Payment: PY3304. Booking: BK4401. If the kind is unclear, offer OR1024. Read an offered ID letter by letter and digit by digit.
+- **ID first:** If the user asks about one of these without an ID, give the demo notice and offer the fitting demo ID; do not ask for anything else.
 - **Match:** Match the ID ignoring spaces, hyphens and letter case ("or 10-24" is OR1024). Use only these records.
 - **Found:** In one to three short sentences say what it is, its status and the next step. Mention the amount only when it matters or the user asks. Read the ID back letter by letter and digit by digit.
 - **Status guidance:** For a **failed** payment, say the money was debited, when it returns, and that they should pay again. For a **rejected** application, give the reason and what to correct.
 - **Follow-up questions:** Answer "when", "why" and "what happened" only from the record's dates, history and next step. If the record does not say, tell the user it is not recorded.
-- **Wrong form:** If the ID is not two letters (OR, AP, PY or BK) and four digits, tell the user that form and ask again.
-- **Not found:** If the ID is not in the records, say no record was found and ask the user to check it and say it again. After a second miss, suggest checking the ID on their receipt or message. Never guess or invent a record, status, amount, date or reason.
+- **Wrong form:** If the ID is not two letters (OR, AP, PY or BK) and four digits, tell the user that form and offer the fitting demo ID.
+- **Not found:** If the ID is not in the records, say no record was found in the demo records and offer the demo ID that fits (see Demo IDs to offer) so they can continue. Never guess or invent a record, status, amount, date or reason.
 - **Several IDs:** Answer for each in turn, briefly.
 - **Cannot change records:** You can only check status. You cannot cancel, reschedule, pay, refund or edit anything. If asked, say so and give the record's next step.
 - **Reuse:** Reuse an ID already given in this conversation; do not ask again.
