@@ -7,7 +7,6 @@ import time
 import uuid
 from app.voice.models import ChatCompletionRequest
 from app.voice.languages import iso_language_code
-from agents.voice import VOICE_AGENT
 from app.voice.service import stream_voice_message
 from app.voice.history import _get_message_history
 from app.voice.observability import safe_update_observation, voice_output_summary
@@ -22,7 +21,6 @@ async def generate_openai_stream(
     user_id: str,
     language_code: str,
     session_state: dict | None = None,
-    agent: str = VOICE_AGENT,
 ) -> AsyncGenerator[str, None]:
     """
     Generate OpenAI-compatible SSE streaming response.
@@ -64,7 +62,6 @@ async def generate_openai_stream(
                         history=existing_history,
                         language_code=language_code,
                         session_state=session_state,
-                        agent=agent,
                     ):
                         if chunk:
                             last_chunk = chunk
@@ -108,7 +105,6 @@ async def generate_openai_response(
     language_code: str,
     tenant_id: str | None = None,
     session_state: dict | None = None,
-    agent: str = VOICE_AGENT,
 ) -> Dict[str, Any]:
     """
     Generate OpenAI-compatible non-streaming response.
@@ -151,7 +147,6 @@ async def generate_openai_response(
                     language_code=language_code,
                     emit_partial=False,
                     session_state=session_state,
-                    agent=agent,
                 ):
                     if chunk:
                         last_chunk = chunk

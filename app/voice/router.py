@@ -8,25 +8,19 @@ from app.voice.completions import generate_openai_stream, generate_openai_respon
 from app.voice.auth import get_current_user
 from app.voice.languages import parse_iso_language_header
 from app.services.session_state import load_state
-from agents.assistant import CALL_TYPES
-from agents.voice import VOICE_AGENT
 from helpers.utils import get_logger
 
 logger = get_logger(__name__)
 
 router = APIRouter(prefix="/v1", tags=["openai"])
 
-@router.post(
-    "/chat/completions",
-    responses={400: {"description": "Invalid X-Language or X-Call-Type header"}},
-)
+@router.post("/chat/completions")
 async def chat_completions(
     request: ChatCompletionRequest,
     x_tenant_id: str = Header(..., alias="X-Tenant-ID"),
     x_user_id: str = Header(..., alias="X-User-ID"),
     x_session_id: str = Header(..., alias="X-Session-ID"),
     x_language: str = Header(..., alias="X-Language"),
-    x_call_type: str | None = Header(None, alias="X-Call-Type"),
     current_user=Depends(get_current_user),
 ):
     """
@@ -41,8 +35,6 @@ async def chat_completions(
     - X-User-ID: User identifier (required)
     - X-Session-ID: Session identifier (required)
     - X-Language: Sarvam-detected language code (required)
-    - X-Call-Type: voice (default) or assistant (optional). assistant uses the assistant profile: Bharati's
-      skills without call behaviour (no notices, feedback or end of call).
 
     X-Language is the authoritative language-detection result. Supported values
     are: en, hi, od, pa, ta, te, kn, ml, gu, mr, bn.
@@ -55,9 +47,6 @@ async def chat_completions(
         language_code = parse_iso_language_header(x_language)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    agent = (x_call_type or VOICE_AGENT).strip().lower()
-    if agent not in CALL_TYPES:
-        raise HTTPException(status_code=400, detail=f"X-Call-Type must be one of: {', '.join(CALL_TYPES)}")
 
     logger.info(
         f"Voice API chat completions request - session_id: {session_id}, "
@@ -89,7 +78,6 @@ async def chat_completions(
                     user_id=user_id,
                     language_code=language_code,
                     session_state=session_state,
-                    agent=agent,
                 ),
                 media_type="text/event-stream",
                 headers={
@@ -113,7 +101,6 @@ async def chat_completions(
                 tenant_id=tenant_id,
                 language_code=language_code,
                 session_state=session_state,
-                agent=agent,
             )
             logger.info(f"Voice API non-streaming response ready, session_id: {session_id}")
             return response

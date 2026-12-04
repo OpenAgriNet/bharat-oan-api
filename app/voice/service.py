@@ -9,7 +9,6 @@ from pydantic_ai import AgentRunResultEvent
 import json
 import os
 import re
-from agents.assistant import ASSISTANT_AGENT
 from agents.voice import VOICE_AGENT, VOICE_USE_CASE, voice_agent
 from agents.deps import FarmerContext
 from agents.model_registry import get_registry
@@ -107,24 +106,16 @@ def _get_recording_message(lang: str | None) -> str:
     return get_language(lang).recording_disclaimer
 
 
-def _turn_prefix(lang: str | None, is_first_message: bool, is_call: bool = True) -> str:
+def _turn_prefix(lang: str | None, is_first_message: bool) -> str:
     """Fixed text spoken ahead of the LLM's answer on the caller's first turn only:
-    the hold message, then the recording disclaimer. Later turns, and the assistant profile (not a call), get no
-    prefix."""
-    if not (is_first_message and is_call):
+    the hold message, then the recording disclaimer. Later turns get no prefix."""
+    if not is_first_message:
         return ""
     parts = []
     if settings.voice_hold_message_enabled:
         parts.append(get_language(lang).hold_message)
     parts.append(_get_recording_message(lang))
     return " ".join(p for p in parts if p)
-
-
-def _delay_deadline(is_call: bool) -> float | None:
-    """When the delay apology is due, or None when it is off or the profile is not a call (assistant)."""
-    if not (settings.voice_delay_message_enabled and is_call):
-        return None
-    return asyncio.get_running_loop().time() + settings.voice_delay_message_after_seconds
 
 
 _DELAY_ELAPSED = object()
@@ -179,7 +170,6 @@ async def stream_voice_message(
     *,
     emit_partial: bool = True,
     session_state: dict | None = None,
-    agent: str = VOICE_AGENT,
 ) -> AsyncGenerator[str, None]:
     """Async generator for streaming voice messages using run_stream_events()."""
     history = clean_voice_history(history)
@@ -188,7 +178,7 @@ async def stream_voice_message(
     session_state = session_state or {}
     deps = FarmerContext(
         channel="voice",
-        skills=SkillState(agent=agent),
+        skills=SkillState(agent=VOICE_AGENT),
         query=query,
         session_id=session_id,
         question_id=voice_qid,
@@ -212,10 +202,12 @@ async def stream_voice_message(
     deps.feedback_prompt_seen = _feedback_prompt_seen(trimmed_history)
 
     is_first_message = _is_first_user_message(history)
-    # The assistant profile is not a call: no hold message, recording disclaimer or delay apology.
-    is_call = agent != ASSISTANT_AGENT
-    turn_prefix = _turn_prefix(language_code, is_first_message, is_call)
-    delay_deadline = _delay_deadline(is_call)
+    turn_prefix = _turn_prefix(language_code, is_first_message)
+    delay_deadline = (
+        asyncio.get_running_loop().time() + settings.voice_delay_message_after_seconds
+        if settings.voice_delay_message_enabled
+        else None
+    )
 
     # On the first turn, send the fixed prefix before the model runs so the caller hears
     # something while the LLM and any tools work. Every later chunk repeats it at the front, because

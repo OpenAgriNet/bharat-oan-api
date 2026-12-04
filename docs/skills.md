@@ -90,11 +90,14 @@ and preloads. Its `prompt_dir` points to its own Agrinet files. An optional
 and body; it must cover every language used by that agent. The tool bindings stay
 shared. The chat branch does **not** merge or deploy the separate voice backend.
 
-## Assistant profile (`X-Call-Type: assistant`)
+## Assistant profile (`POST /api/v1/assistant/chat/completions`)
 
-The voice endpoint (`POST /api/v1/chat/completions`) serves a second profile when the request carries
-`X-Call-Type: assistant` (case and spaces ignored; default `voice`; any other value is HTTP 400). Same
-`voice_agent`, tools, streaming and `{audio, end_interaction, language}` output; only the manifest agent differs:
+A second route next to the voice endpoint, with the same headers, body and `{audio, end_interaction, language}`
+output. `app/assistant/router.py` calls the voice handler unchanged; `app/assistant/profile.py` marks the request
+(a context variable, set only while the handler runs and while each streamed chunk is produced) and wraps three
+names in `app/voice/service.py` (`SkillState`, `_turn_prefix`, `settings`) so a marked request uses the
+manifest's `assistant` agent and skips the call notices. Voice requests are never marked. The app refuses to start
+if one of those names disappears from `app/voice/service.py`. Nothing in `app/voice` is changed.
 
 - Manifest agent `assistant`: voice's skills, skill texts (`skill_variant: voice`), slot layout and
   bindings (YAML alias of voice's), minus `feedback.collect`, plus `transaction.lookup`. Without the
@@ -103,7 +106,7 @@ The voice endpoint (`POST /api/v1/chat/completions`) serves a second profile whe
   derived from `voice_<language>.md` with the call parts cut (feedback slots, "where are you calling from",
   helpline, end-of-call handling, phone hold wording). Bharati's persona and rules are unchanged.
   bn, gu, pa, od use the English text with the session language written in ("Answer every turn in Bengali").
-- No first-turn hold message, recording disclaimer or delay apology (`app/voice/service.py`).
+- No first-turn hold message, recording disclaimer or delay apology.
 - `transaction.lookup` (assistant only; one file, `voice/lookup_en.md`, the other languages are
   symlinks to it): **prompt only, no tool** (`tools: []`). The skill text holds five demo records and the
   rules; the model answers from them. Scope: this service's own records, ID = category prefix + four digits:
@@ -112,7 +115,7 @@ The voice endpoint (`POST /api/v1/chat/completions`) serves a second profile whe
   never invent a record. Matching the ID and refusing unknown ones rest on the model (no code check).
 
 A request without the header behaves exactly as before (`tests/test_voice_surface.py` pins the voice prompt
-hashes). Tests: `tests/test_assistant_profile.py` and the `call_type`
+hashes). Tests: `tests/test_assistant_profile.py` and the assistant route
 tests in `tests/test_voice_surface.py`.
 
 ## Validation
