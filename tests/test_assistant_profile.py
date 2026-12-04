@@ -98,7 +98,7 @@ def test_transaction_skill_is_one_english_file():
 def test_rule_13_scopes_transactions_and_keeps_scheme_workflows(lang):
     # Rule 13 names what the mock lookup covers and hands real scheme status to its own workflows.
     rule = next(line for line in _assistant_file(lang).splitlines() if line.startswith('13. '))
-    for name in ('OR', 'AP', 'PY', 'BK', 'PM-KISAN', 'PMFBY', 'AIF', 'SMAM'):
+    for name in ('OR', 'AP', 'PY', 'BK', '(GR)', 'PM-KISAN', 'PMFBY', 'AIF', 'SMAM'):
         assert name in rule, (lang, name)
 
 
@@ -108,7 +108,7 @@ def test_transaction_workflow_covers_scope_records_and_limits():
     for phrase in ('What it covers', 'Not covered', 'PM-KISAN', 'Records', 'OR1024', 'AP2042', 'AP2043', 'PY3304',
                    'BK4401', 'only these', 'Cannot change', 'Several IDs', 'failed', 'rejected', 'Demo notice',
                    "real farmer's details", 'demo environment', 'demo flow', 'Demo IDs to offer',
-                   'once per conversation'):
+                   'once per conversation', 'GR5501', 'File a grievance', 'never refuse', 'GR7001'):
         assert phrase in workflow, phrase
 
 
