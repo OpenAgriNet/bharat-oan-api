@@ -271,7 +271,7 @@ agents:
   # Personal-assistant profile on the voice surface (X-Call-Type: assistant). Bharati's voice persona, skills and
   # slot layout without call behaviour: no feedback.collect (so end_interaction is never set), no call/helpline
   # wording, plus the mock transaction.lookup skill. Own prompts for en, hi, ta, kn, mr, te, ml; bn, gu, pa, od
-  # are symlinks to assistant_common.md, which replies in {{ reply_language }}.
+  # use the English text with the session language written in.
   assistant:
     prompt_dir: assistant
     prompt_stem: assistant

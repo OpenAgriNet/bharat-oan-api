@@ -4,6 +4,10 @@
 
 **Goal:** An `assistant` profile on the voice surface: Bharati persona and advisory skills without call behaviour, plus an assistant-only mock transaction lookup.
 
+> **Changed after execution (2026-12-04):** no `assistant_common.md` and no `reply_language`: bn, gu, pa, od are
+> copies of the English prompt with the language name written in. The mock skill is one English file
+> (`english_only: true`), and its scope and records were widened (OR/AP/PY/BK). See `docs/skills.md`.
+
 **Architecture:** Additive only. New manifest agent reusing voice's skill texts and slot layout, with its own prompt files. A request header picks the agent; the `voice_agent` object, voice prompts, voice skills, catalog code, streaming and output format are not changed.
 
 **Tech Stack:** Python, FastAPI, pydantic-ai, Jinja2 prompt assets, pytest.

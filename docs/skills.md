@@ -103,8 +103,7 @@ The voice endpoint (`POST /api/v1/chat/completions`) serves a second profile whe
 - Prompts `assets/prompts/assistant/assistant_<language>.md`: own files for en, hi, ta, kn, mr, te, ml,
   derived from `voice_<language>.md` with the call parts cut (feedback slots, "where are you calling from",
   helpline, end-of-call handling, phone hold wording). Bharati's persona and rules are unchanged.
-  `assistant_common.md` serves bn, gu, pa, od through symlinks and answers in `{{ reply_language }}`
-  (the session language's English name).
+  bn, gu, pa, od use the English text with the session language written in ("Answer every turn in Bengali").
 - No first-turn hold message, recording disclaimer or delay apology (`app/voice/service.py`).
 - `transaction.lookup` (assistant only, `english_only: true`: one file, `voice/lookup_en.md`, for all
   languages): `mock_transaction_lookup(transaction_id)` reads `assets/mocks/transactions.json`. Scope: this

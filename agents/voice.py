@@ -13,7 +13,6 @@ from agents.skills import SKILL_LOADER, prepare_skill_tools, render_prompt
 from agents.tools import TOOLS
 from agents.voice_prompt_notes import khc_service_note
 from app.config import settings
-from app.voice.languages import get_language
 from helpers.scheme_qdrant_search import format_vector_schemes_prompt_block
 from helpers.utils import get_logger, get_today_date_str
 
@@ -83,8 +82,6 @@ def get_voice_system_prompt(ctx: RunContext[FarmerContext]):
             'today_date': get_today_date_str(),
             'ffs_enabled': bool(settings.ffs_base_url),
             'agristack_status': deps.agristack_status,
-            # Only the assistant's common prompt (bn, gu, pa, od) reads it; voice prompts ignore it.
-            'reply_language': get_language(deps.language_code).name,
             **format_vector_schemes_prompt_block(),
         },
     )

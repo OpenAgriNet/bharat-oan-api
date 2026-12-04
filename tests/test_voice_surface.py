@@ -352,7 +352,7 @@ def test_call_type_assistant_selects_agent(call):
     assert all(f['audio'] == 'Hello.' for f in frames)  # no hold message or recording disclaimer
 
 
-def test_call_type_assistant_common_prompt_names_the_language(call):
+def test_call_type_assistant_bengali_prompt_names_the_language(call):
     call.headers['X-Language'] = 'bn'
     call.script = ['নমস্কার']
     _post(call, **{'X-Call-Type': 'assistant'})

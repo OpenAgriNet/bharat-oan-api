@@ -16,10 +16,10 @@ CALL_WORDING = re.compile(
     re.IGNORECASE)
 
 
-def _render(lang, agent='assistant', reply_language='Bengali'):
+def _render(lang, agent='assistant'):
     from agents.skill_policy import SkillState
     from agents.skills import render_prompt
-    return render_prompt(SkillState(agent=agent), lang, {**CONTEXT, 'reply_language': reply_language})
+    return render_prompt(SkillState(agent=agent), lang, CONTEXT)
 
 
 @pytest.mark.parametrize('lang', LANGS)
@@ -28,14 +28,14 @@ def test_assistant_renders_all_languages(lang):
     assert 'mock_transaction_lookup' in prompt and 'TRANSACTION LOOKUP' in prompt
 
 
-@pytest.mark.parametrize('lang', ['en', 'hi', 'ta', 'kn', 'mr', 'te', 'ml', 'common'])
+@pytest.mark.parametrize('lang', LANGS)
 def test_assistant_prompt_has_no_call_wording(lang):
     # The assistant's own prompt files. Shared voice skill texts are left as they are (the FFS one forbids
     # "automatically end the call"); the rendered prompt must still carry no feedback/closing protocol.
     from pathlib import Path
     text = (Path(__file__).resolve().parents[1] / f'assets/prompts/assistant/assistant_{lang}.md').read_text()
     assert not CALL_WORDING.search(text), CALL_WORDING.search(text)
-    prompt = _render('bn' if lang == 'common' else lang)
+    prompt = _render(lang)
     assert 'submit_feedback' not in prompt and 'Thank you for calling' not in prompt
 
 
@@ -55,10 +55,14 @@ def test_assistant_excludes_feedback():
     assert state.permitted == (voice.permitted - {'feedback.collect'}) | {'transaction.lookup'}
 
 
-def test_common_prompt_uses_reply_language():
-    prompt = _render('bn', reply_language='Bengali')
-    assert 'Answer every turn in Bengali' in prompt
-    assert _render('en').count('Bengali') == 0  # en has its own prompt, locked to English
+@pytest.mark.parametrize('lang,name', [('bn', 'Bengali'), ('gu', 'Gujarati'), ('pa', 'Punjabi'), ('od', 'Odia')])
+def test_english_prompts_name_their_session_language(lang, name):
+    # bn, gu, pa, od: English text with the session language written in; no render-time variable, no symlink.
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / f'assets/prompts/assistant/assistant_{lang}.md'
+    assert not path.is_symlink() and 'reply_language' not in path.read_text()
+    assert f'Answer every turn in {name}' in _render(lang)
+    assert not (path.parent / 'assistant_common.md').exists()
 
 
 def test_transaction_skill_is_one_english_file():
@@ -68,7 +72,7 @@ def test_transaction_skill_is_one_english_file():
     assert 'TRANSACTION LOOKUP' in _render('hi')  # english_only: the en file serves hi
 
 
-@pytest.mark.parametrize('lang', ['en', 'hi', 'ta', 'kn', 'mr', 'te', 'ml', 'common'])
+@pytest.mark.parametrize('lang', LANGS)
 def test_rule_13_scopes_transactions_and_keeps_scheme_workflows(lang):
     # Rule 13 names what the mock lookup covers and hands real scheme status to its own workflows.
     from pathlib import Path

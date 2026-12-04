@@ -12,8 +12,8 @@ to this profile, for demos and tests before a real transaction backend exists.
 ## Goals
 
 - New manifest agent `assistant`, selected per request; existing `voice` behaviour byte-identical.
-- Global prompt in 7 languages: en, hi, ta, kn, mr, te, ml. One common prompt (written in English, replies in the
-  caller's language via `{{reply_language}}`) for every other voice language (bn, gu, pa, od).
+- Global prompt in 7 languages: en, hi, ta, kn, mr, te, ml. The other voice languages (bn, gu, pa, od) get the English
+  prompt with their language name written in (no render-time variable).
 - Skill `transaction.lookup` with a deterministic mock tool; never visible to `chat` or `voice`.
 
 ## Non-goals
@@ -42,9 +42,10 @@ to this profile, for demos and tests before a real transaction backend exists.
 - Assistant agent: `prompt_dir: assistant`, `prompt_stem: assistant`, `skill_variant: voice`, `layout: slots`,
   `languages` = voice's 11, `enabled_skills` = voice's list minus `feedback.collect`, plus `transaction.lookup`;
   `preloaded_skills: all`; same `skill_bindings` as voice.
-- Minimal change (user, 2026-12-03): do not disturb the voice agent. No catalog code change; common prompt is
-  `assistant_common.md`, served for bn, gu, pa, od through symlinks `assistant_{lang}.md -> assistant_common.md`
-  (same for the mock skill's text). Voice prompts, voice skill texts and `voice_agent` untouched.
+- Minimal change (user, 2026-12-03): do not disturb the voice agent. Only catalog change: the opt-in `english_only` skill flag (one
+  English file for the mock skill). bn, gu, pa, od are
+  plain copies of the English prompt with the language name written in (`assistant_{lang}.md`).
+  Voice prompts, voice skill texts and `voice_agent` untouched.
 - Per-language assistant prompts are derived from the existing translated `voice_{lang}.md` with the same cuts
   (feedback slots, End Interaction protocol, helpline/calling lines, "end the call" disambiguation, phone hold
   wording, language lock) — not fresh translations.
