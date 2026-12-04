@@ -13,9 +13,9 @@ from agents.tools import advisory as sa
 # The provider appends the Source line to the stored chunk text.
 TEXT = "Advisory: Harvest AKJ-1.\n\nSource: ICAR–DKMA, jak"
 
-def _ctx(messages):
+def _ctx(messages, **deps):
     return SimpleNamespace(
-        deps=SimpleNamespace(session_id="sess-1", question_id="q-1", advisory_answers=[]), messages=messages
+        deps=SimpleNamespace(session_id="sess-1", question_id="q-1", advisory_answers=[], **deps), messages=messages
     )
 
 
@@ -897,8 +897,8 @@ class TestAnsweredAdvisoriesForTheTrace:
         ], **NO_DAYS)
         asyncio.run(sa.search_advisory(ctx, "q", crop="Sorghum", top_k=2))
         assert ctx.deps.advisory_answers == [
-            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c1", "doc_id": "row-1"},
-            {"pop_id": "820", "provider_id": "ICAR–IARI", "chunk_id": "c2", "doc_id": "row-1"},
+            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c1", "section": "full", "doc_id": "row-1"},
+            {"pop_id": "820", "provider_id": "ICAR–IARI", "chunk_id": "c2", "section": "full", "doc_id": "row-1"},
         ]
 
     def test_asking_the_farmer_records_nothing(self, bap):
@@ -910,13 +910,59 @@ class TestAnsweredAdvisoriesForTheTrace:
     def test_trace_metadata_is_unique_per_field_and_empty_without_answers(self):
         from agents.deps import FarmerContext
 
-        deps = FarmerContext(query="q", session_id="s")
+        deps = FarmerContext(query="Rabi, 30 days", session_id="s", question_id="q-2")
         assert deps.advisory_trace_metadata() == {}
         deps.advisory_answers.extend([
-            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c1", "doc_id": "d"},
-            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c2", "doc_id": "d"},
-            {"pop_id": None, "provider_id": None, "chunk_id": "pdf-1", "doc_id": "p"},
+            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c1", "section": "symptoms", "doc_id": "d"},
+            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c2", "section": "conditions", "doc_id": "d"},
+            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c1", "section": "symptoms", "doc_id": "d"},
+            {"pop_id": None, "provider_id": None, "chunk_id": "pdf-1", "section": "page", "doc_id": "p"},
         ])
-        assert deps.advisory_trace_metadata() == {
-            "pop_ids": ["819"], "provider_ids": ["ICAR–DKMA"], "advisory_chunk_ids": ["c1", "c2", "pdf-1"],
+        meta = deps.advisory_trace_metadata()
+        assert meta["pop_ids"] == ["819"] and meta["provider_ids"] == ["ICAR–DKMA"]
+        assert meta["advisory_chunk_ids"] == ["c1", "c2", "pdf-1"]
+        assert meta["advisory_answers"] == [
+            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c1", "section": "symptoms"},
+            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c2", "section": "conditions"},
+            {"pop_id": None, "provider_id": None, "chunk_id": "pdf-1", "section": "page"},
+        ]
+        # Without a pending question the answer belongs to this turn's own question.
+        assert (meta["advisory_question"], meta["advisory_question_qid"]) == ("Rabi, 30 days", "q-2")
+        deps.advisory_question = {"question": "How can I control aphids in my wheat crop?", "question_qid": "q-1"}
+        meta = deps.advisory_trace_metadata()
+        assert (meta["advisory_question"], meta["advisory_question_qid"]) == (
+            "How can I control aphids in my wheat crop?", "q-1")
+
+    def test_an_answer_after_our_question_is_credited_to_the_farmers_original_question(self, bap):
+        state = {}
+        first = _ctx([], query="How can I control aphids in my wheat crop?", session_state=state,
+                     session_state_changed=set())
+        bap.response = _respond([_chunk("c1", "Rabi", pop_id="819", provider_id="ICAR–DKMA")], has_day_range="true")
+        asyncio.run(sa.search_advisory(first, "aphids in wheat", crop="Wheat"))  # asks season and days
+        assert first.deps.advisory_answers == []
+
+        reply = _ctx([], query="Rabi, 30 days", session_state=state, session_state_changed=set())
+        reply.deps.question_id = "q-2"
+        asyncio.run(sa.search_advisory(reply, "aphids in wheat", crop="Wheat", answer_now=True))
+        assert reply.deps.advisory_question == {
+            "question": "How can I control aphids in my wheat crop?", "question_qid": "q-1",
         }
+        assert [a["pop_id"] for a in reply.deps.advisory_answers] == ["819"]
+        assert not state.get("advisory")  # answered: the pending question is cleared
+
+    def test_a_question_about_another_crop_starts_over(self, bap):
+        state = {}
+        bap.response = _respond([_chunk("c1", "Rabi")], has_day_range="true")
+        asyncio.run(sa.search_advisory(_ctx([], query="wheat aphids?", session_state=state,
+                                            session_state_changed=set()), "aphids in wheat", crop="Wheat"))
+        bap.response = _respond([_chunk("c2", "Rabi", crop="Rice")], has_day_range="true")
+        rice = _ctx([], query="rice stem borer?", session_state=state, session_state_changed=set())
+        rice.deps.question_id = "q-9"
+        asyncio.run(sa.search_advisory(rice, "stem borer in rice", crop="Rice"))
+        assert (state["advisory"]["question"], state["advisory"]["question_qid"]) == ("rice stem borer?", "q-9")
+
+    def test_the_original_question_is_hidden_from_the_model(self):
+        from app.services.session_state import render_state
+
+        shown = render_state({"advisory": {"asked_farmer": "season", "crop": "Wheat", "question": "x", "question_qid": "q"}})
+        assert "question" not in shown.replace("asked_farmer", "") and "Wheat" in shown

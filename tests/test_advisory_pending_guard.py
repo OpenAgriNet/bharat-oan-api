@@ -238,7 +238,9 @@ class TestToolIgnoresInventedDetails:
         ctx = SimpleNamespace(deps=deps, messages=[_user("wheat aphids")])
         out, _ = self._run(monkeypatch, ctx)
         assert PENDING_MARKER in out
-        assert deps.session_state["advisory"] == {"asked_farmer": "days since sowing", "crop": "Wheat"}
+        assert deps.session_state["advisory"] == {
+            "asked_farmer": "days since sowing", "crop": "Wheat", "question_qid": "q",  # deps has no query here
+        }
         out, _ = self._run(monkeypatch, ctx, answer_now=True)
         assert PENDING_MARKER not in out
         assert not deps.session_state.get("advisory")  # cleared (an empty section is not saved or shown)

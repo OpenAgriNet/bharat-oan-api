@@ -588,9 +588,18 @@ def _unique(values) -> List[str]:
 
 
 def _record_answered(ctx: RunContext[FarmerContext], top: List[Dict[str, Any]]) -> None:
-    """Remember the advisory chunks this turn answers from; the chat turn puts them on the Langfuse trace."""
+    """Remember the advisory chunks this turn answers from; the chat turn puts them on the Langfuse trace.
+
+    Must run before _note_question clears the pending question: an answer that follows our question to the
+    farmer (season, days, place) is credited to the farmer's original question, not to their reply.
+    """
+    pending = _pending(ctx)
+    ctx.deps.advisory_question = {
+        "question": pending.get("question") or getattr(ctx.deps, "query", ""),
+        "question_qid": pending.get("question_qid") or ctx.deps.question_id,
+    }
     used = [{"pop_id": r.get("pop_id"), "provider_id": r.get("provider_id"), "chunk_id": r.get("chunk_id"),
-             "doc_id": r.get("doc_id")} for r in top]
+             "section": r.get("section"), "doc_id": r.get("doc_id")} for r in top]
     ctx.deps.advisory_answers.extend(used)
     lf_update_current_observation(metadata={
         "answered_pop_ids": _unique(u["pop_id"] for u in used),
@@ -684,11 +693,30 @@ def _farmer_place(
 
 # What the advisory flow last asked the farmer, as context for the bot (session state). It is a helper only: the
 # bot decides on its own whether the farmer's reply answers it and when to pass answer_now (user, 2026-11-24).
-SESSION_SECTION = register_section("advisory")
+# `question` / `question_qid` (the farmer's original question while we wait for their reply) are for the
+# Langfuse trace only and are hidden from the model.
+_TRACE_ONLY = ("question", "question_qid")
+SESSION_SECTION = register_section(
+    "advisory", view=lambda state: {k: v for k, v in state.items() if k not in _TRACE_ONLY}
+)
+
+
+def _pending(ctx) -> Dict[str, Any]:
+    return (getattr(ctx.deps, "session_state", None) or {}).get(SESSION_SECTION) or {}
 
 
 def _note_question(ctx, asked: Optional[str], crop: Optional[str]) -> None:
-    remember(ctx, SESSION_SECTION, asked_farmer=asked, crop=crop if asked else None)
+    if not asked:
+        remember(ctx, SESSION_SECTION, asked_farmer=None, crop=None, question=None, question_qid=None)
+        return
+    pending = _pending(ctx)
+    # Follow-up questions about the same crop keep the farmer's first question; a new crop starts over.
+    keep = pending.get("question") and pending.get("crop") == crop
+    remember(
+        ctx, SESSION_SECTION, asked_farmer=asked, crop=crop,
+        question=pending["question"] if keep else getattr(ctx.deps, "query", "") or None,
+        question_qid=pending.get("question_qid") if keep else ctx.deps.question_id or None,
+    )
 
 
 @observe(name="tool:search_advisory", as_type="tool")
@@ -806,8 +834,8 @@ async def search_advisory(
         )
         _note_question(ctx, "their place (state or district)", crop_hint)
         return format_location_question(query, restate)
-    _note_question(ctx, None, None)
     _record_answered(ctx, _top_results(season_ok, limit))
+    _note_question(ctx, None, None)
     return _answer(season_ok, search_ctx, query, limit, days, named_place, place,
                    voice_language=getattr(ctx.deps, "lang_code", None)
                    if getattr(ctx.deps, "channel", None) == "voice" else None)
