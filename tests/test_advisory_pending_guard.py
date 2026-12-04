@@ -33,7 +33,7 @@ def _advisory_result(content):
 
 
 def _ctx(messages):
-    return SimpleNamespace(deps=SimpleNamespace(session_id="s", question_id="q"), messages=messages)
+    return SimpleNamespace(deps=SimpleNamespace(session_id="s", question_id="q", advisory_answers=[]), messages=messages)
 
 
 class TestDetection:
@@ -233,7 +233,8 @@ class TestToolIgnoresInventedDetails:
         assert PENDING_MARKER not in out
 
     def test_the_question_asked_is_noted_in_session_state_and_cleared_by_advice(self, monkeypatch):
-        deps = SimpleNamespace(session_id="s", question_id="q", session_state={}, session_state_changed=set())
+        deps = SimpleNamespace(session_id="s", question_id="q", session_state={}, session_state_changed=set(),
+                               advisory_answers=[])
         ctx = SimpleNamespace(deps=deps, messages=[_user("wheat aphids")])
         out, _ = self._run(monkeypatch, ctx)
         assert PENDING_MARKER in out

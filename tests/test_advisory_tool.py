@@ -14,7 +14,9 @@ from agents.tools import advisory as sa
 TEXT = "Advisory: Harvest AKJ-1.\n\nSource: ICAR–DKMA, jak"
 
 def _ctx(messages):
-    return SimpleNamespace(deps=SimpleNamespace(session_id="sess-1", question_id="q-1"), messages=messages)
+    return SimpleNamespace(
+        deps=SimpleNamespace(session_id="sess-1", question_id="q-1", advisory_answers=[]), messages=messages
+    )
 
 
 CTX = _ctx([])
@@ -24,7 +26,8 @@ def _tag(code, value):
 
 
 def _item(chunk_id, title="Sorghum- Harvesting Management", text=TEXT, score="0.8321",
-          source="ICAR–DKMA, jak", section="full", crop="Sorghum", doc_id="row-1", location=None):
+          source="ICAR–DKMA, jak", section="full", crop="Sorghum", doc_id="row-1", location=None,
+          pop_id=None, provider_id=None):
     """`location` is an optional dict: match, national, states, districts (provider's per-chunk location tags)."""
     location = location or {}
     location_tags = [] if not location else [
@@ -43,6 +46,8 @@ def _item(chunk_id, title="Sorghum- Harvesting Management", text=TEXT, score="0.
                     _tag("title", title), _tag("crop", crop), _tag("section", section),
                     _tag("score", score), _tag("doc_id", doc_id), _tag("chunk_id", chunk_id),
                     _tag("source", source), _tag("text", text), *location_tags,
+                    *([_tag("pop_id", pop_id)] if pop_id is not None else []),
+                    *([_tag("provider_id", provider_id)] if provider_id is not None else []),
                 ],
             }
         ],
@@ -169,6 +174,12 @@ class TestParse:
         assert first["text"] == TEXT
         assert ctx["status"] == "success"
         assert ctx["hit_count"] == "2"
+
+    def test_parses_pop_id_and_provider_id(self):
+        results, _ = sa.parse_advisory_response(_on_search([
+            _item("c1", pop_id="819", provider_id="ICAR–DKMA"), _item("c2"), _item("c3", pop_id="", provider_id=""),
+        ]))
+        assert [(r["pop_id"], r["provider_id"]) for r in results] == [("819", "ICAR–DKMA"), (None, None), (None, None)]
 
     def test_parses_location_and_day_range_notes(self):
         _, ctx = sa.parse_advisory_response(
@@ -874,3 +885,38 @@ class TestPlaceSentenceWording:
             [self._result(["Agra", "Aligarh", "Azamgarh"], ("Uttar Pradesh",), "state_partial")], resolve_place("Uttar Pradesh")
         )
         assert opening == "This advice is for some districts of Uttar Pradesh: Agra, Aligarh and Azamgarh."
+
+
+class TestAnsweredAdvisoriesForTheTrace:
+    def test_an_answer_records_the_pop_ids_and_providers_it_used(self, bap):
+        ctx = _ctx([])
+        bap.response = _respond([
+            _item("c1", title="T1", pop_id="819", provider_id="ICAR–DKMA"),
+            _item("c2", title="T2", pop_id="820", provider_id="ICAR–IARI"),
+            _item("c3", title="T3", pop_id="821", provider_id="ICAR–DKMA"),
+        ], **NO_DAYS)
+        asyncio.run(sa.search_advisory(ctx, "q", crop="Sorghum", top_k=2))
+        assert ctx.deps.advisory_answers == [
+            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c1", "doc_id": "row-1"},
+            {"pop_id": "820", "provider_id": "ICAR–IARI", "chunk_id": "c2", "doc_id": "row-1"},
+        ]
+
+    def test_asking_the_farmer_records_nothing(self, bap):
+        ctx = _ctx([])
+        bap.response = _respond([_chunk("c1", "Rabi")], has_day_range="true")
+        asyncio.run(sa.search_advisory(ctx, "aphids in wheat", crop="Wheat"))
+        assert ctx.deps.advisory_answers == []
+
+    def test_trace_metadata_is_unique_per_field_and_empty_without_answers(self):
+        from agents.deps import FarmerContext
+
+        deps = FarmerContext(query="q", session_id="s")
+        assert deps.advisory_trace_metadata() == {}
+        deps.advisory_answers.extend([
+            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c1", "doc_id": "d"},
+            {"pop_id": "819", "provider_id": "ICAR–DKMA", "chunk_id": "c2", "doc_id": "d"},
+            {"pop_id": None, "provider_id": None, "chunk_id": "pdf-1", "doc_id": "p"},
+        ])
+        assert deps.advisory_trace_metadata() == {
+            "pop_ids": ["819"], "provider_ids": ["ICAR–DKMA"], "advisory_chunk_ids": ["c1", "c2", "pdf-1"],
+        }

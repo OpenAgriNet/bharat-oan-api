@@ -56,6 +56,20 @@ class FarmerContext(BaseModel):
     npss_source_url: Optional[str] = Field(default=None, description="Official NPSS source URL.")
     npss_raw_result: Optional[dict[str, Any]] = Field(default=None, description="Raw NPSS API result for this turn.")
 
+    # Advisory chunks this turn answered from ({pop_id, provider_id, chunk_id, doc_id}); see advisory_trace_metadata.
+    advisory_answers: list[dict[str, Any]] = Field(default_factory=list, exclude=True)
+
+    def advisory_trace_metadata(self) -> dict[str, Any]:
+        """Trace metadata naming the ICAR advisories (POP_ID) and providers the answer used; empty when none."""
+        if not self.advisory_answers:
+            return {}
+        unique = lambda key: list(dict.fromkeys(a[key] for a in self.advisory_answers if a.get(key)))
+        return {
+            "pop_ids": unique("pop_id"),
+            "provider_ids": unique("provider_id"),
+            "advisory_chunk_ids": unique("chunk_id"),
+        }
+
     # Voice calls only.
     user_id: str = Field(default="", description="Caller's user ID (X-User-ID).")
     language_code: str = Field(default="", description="The call's language as Sarvam sends it (od = Odia).")

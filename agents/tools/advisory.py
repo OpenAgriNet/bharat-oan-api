@@ -267,6 +267,9 @@ def _advisory_result_from_item(item: Dict[str, Any]) -> Optional[Dict[str, Any]]
         "doc_id": (details.get("doc_id") or "").strip(),
         "chunk_id": (details.get("chunk_id") or item.get("id") or "").strip(),
         "source": (details.get("source") or "").strip(),
+        # ICAR advisory entry id and its publishing institute (empty for PDF advisories).
+        "pop_id": (details.get("pop_id") or "").strip() or None,
+        "provider_id": (details.get("provider_id") or "").strip() or None,
         "text": text,
         "seasons": parse_chunk_seasons(text),
         # Where the advisory applies. Chunks from a provider without location read as "applies everywhere".
@@ -572,10 +575,27 @@ def _log_results(
             "hit_count": len(results),
             "doc_ids": list(dict.fromkeys(r["doc_id"] for r in results if r["doc_id"])),
             "chunk_ids": [r["chunk_id"] for r in results if r["chunk_id"]],
+            "pop_ids": _unique(r.get("pop_id") for r in results),
+            "provider_ids": _unique(r.get("provider_id") for r in results),
             "seasons_in_chunks": explicit_seasons(results),
             **extra,
         }
     )
+
+
+def _unique(values) -> List[str]:
+    return list(dict.fromkeys(v for v in values if v))
+
+
+def _record_answered(ctx: RunContext[FarmerContext], top: List[Dict[str, Any]]) -> None:
+    """Remember the advisory chunks this turn answers from; the chat turn puts them on the Langfuse trace."""
+    used = [{"pop_id": r.get("pop_id"), "provider_id": r.get("provider_id"), "chunk_id": r.get("chunk_id"),
+             "doc_id": r.get("doc_id")} for r in top]
+    ctx.deps.advisory_answers.extend(used)
+    lf_update_current_observation(metadata={
+        "answered_pop_ids": _unique(u["pop_id"] for u in used),
+        "answered_provider_ids": _unique(u["provider_id"] for u in used),
+    })
 
 
 def _no_results_message(query: str, status: str, message: str) -> str:
@@ -787,6 +807,7 @@ async def search_advisory(
         _note_question(ctx, "their place (state or district)", crop_hint)
         return format_location_question(query, restate)
     _note_question(ctx, None, None)
+    _record_answered(ctx, _top_results(season_ok, limit))
     return _answer(season_ok, search_ctx, query, limit, days, named_place, place,
                    voice_language=getattr(ctx.deps, "lang_code", None)
                    if getattr(ctx.deps, "channel", None) == "voice" else None)
