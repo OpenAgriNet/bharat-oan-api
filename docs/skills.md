@@ -102,11 +102,14 @@ if one of those names disappears from `app/voice/service.py`. Nothing in `app/vo
 - Manifest agent `assistant`: voice's skills, skill texts (`skill_variant: voice`), slot layout and
   bindings (YAML alias of voice's), minus `feedback.collect`, plus `transaction.lookup`. Without the
   feedback skill nothing sets `end_interaction`.
-- Prompts `assets/prompts/assistant/assistant_<language>.md`: own files for en, hi, ta, kn, mr, te, ml,
+- Prompts `assets/prompts/assistant/assistant_<language>.md`: one file per language, each in its own language
+  (bn, en, gu, hi, kn, ml, mr, od, pa, ta, te),
   derived from `voice_<language>.md` with the call parts cut (feedback slots, "where are you calling from",
   helpline, end-of-call handling, phone hold wording). Bharati's persona and rules are unchanged.
-  bn, gu, pa, od use the English text with the session language written in ("Answer every turn in Bengali").
 - No first-turn hold message, recording disclaimer or delay apology.
+- Language switch: the session starts in the `X-Language` language. If the farmer speaks a whole message in another
+  language and the model is at least 70 percent sure which, it asks once in that language and switches on yes;
+  below that it stays put. The response's `language` field still echoes `X-Language` (no code change).
 - `transaction.lookup` (assistant only; one file, `voice/lookup_en.md`, the other languages are
   symlinks to it): **prompt only, no tool** (`tools: []`). The skill text holds five demo records and the
   rules; the model answers from them. Scope: this service's own records, ID = category prefix + four digits:

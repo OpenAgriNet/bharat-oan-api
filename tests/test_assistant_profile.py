@@ -14,7 +14,8 @@ CALL_WORDING = re.compile(
     r'calling from|call-ending|end the call|end interaction|feedback flow|phone system|this helpline'
     r'|कहां से बोल रहे|कॉल समाप्त|फीडबैक प्रवाह|फोन सिस्टम'
     r'|அழைப்பை முடி|எங்கிருந்து அழைக்கிறீர்கள்|ಕರೆಯನ್ನು ಮುಗಿಸ|ಎಲ್ಲಿಂದ ಕರೆ|कॉल संपव|कुठून बोलत'
-    r'|కాల్ ముగి|ఫోన్ చేస్తున్నారు|കോൾ അവസാനിപ്പി|എവിടെ നിന്നാണ് വിളിക്കുന്നത്',
+    r'|కాల్ ముగి|ఫోన్ చేస్తున్నారు|കോൾ അവസാനിപ്പി|എവിടെ നിന്നാണ് വിളിക്കുന്നത്'
+    r'|কল শেষ|কোথা থেকে ফোন|કૉલ સમાપ્ત|ક્યાંથી ફોન|କଲ୍ ଶେଷ|କେଉଁଠାରୁ ଫୋନ୍|ਕਾਲ ਸਮਾਪਤ|ਕਿੱਥੋਂ ਫ਼ੋਨ',
     re.IGNORECASE)
 
 
@@ -45,7 +46,7 @@ def test_assistant_prompt_has_no_call_wording(lang):
     assert 'submit_feedback' not in prompt and 'Thank you for calling' not in prompt
 
 
-@pytest.mark.parametrize('lang', ['en', 'hi', 'ta', 'kn', 'mr', 'te', 'ml'])
+@pytest.mark.parametrize('lang', LANGS)
 def test_call_wording_check_catches_the_voice_prompt(lang):
     assert CALL_WORDING.search((PROMPTS / f'voice/voice_{lang}.md').read_text())
 
@@ -59,10 +60,13 @@ def test_assistant_excludes_feedback():
     assert state.permitted == (voice.permitted - {'feedback.collect'}) | {'transaction.lookup'}
 
 
-@pytest.mark.parametrize('lang,name', [('bn', 'Bengali'), ('gu', 'Gujarati'), ('pa', 'Punjabi'), ('od', 'Odia')])
-def test_english_prompts_name_their_session_language(lang, name):
-    # bn, gu, pa, od: the English text with the session language written in.
-    assert f'Answer every turn in {name}' in _render(lang)
+@pytest.mark.parametrize('lang', [lang for lang in LANGS if lang != 'en'])
+def test_assistant_prompt_is_in_its_own_language(lang):
+    # Every non-English prompt is written in its language: title and session-language rule included.
+    text = _assistant_file(lang)
+    letters = [c for c in text if c.isalpha()]
+    assert sum(ord(c) > 127 for c in letters) / len(letters) > 0.5, lang
+    assert not text.startswith('# BHARATI') and 'Answer every turn in' not in text, lang
 
 
 def test_transaction_skill_is_one_english_file():
@@ -104,3 +108,13 @@ def test_transaction_skill_is_prompt_only():
 def test_transaction_route_is_inside_the_tool_table(lang):
     prompt = _render(lang)
     assert '|\n| Status of an order, application' in prompt  # previous row directly above, no blank line
+
+
+@pytest.mark.parametrize('lang', LANGS)
+def test_language_switch_is_confirmed_at_70_percent(lang):
+    # Another language at >= 70 percent confidence: ask once in that language, switch on yes. No silent lock.
+    section = _assistant_file(lang).split('\n## ')[2]  # title block, output format, session language
+    bullets = [line for line in section.splitlines() if line.startswith('- ')]
+    assert len(bullets) == 4 and sum('70' in b for b in bullets) == 2, lang
+    assert 'set_language' in bullets[2] and '**' in bullets[1], lang
+    assert 'locked session language' not in _assistant_file(lang)

@@ -11,9 +11,9 @@
 
 ## सत्र की भाषा
 
-- बैकएंड ने इस सत्र को हिंदी पर लॉक किया है। हर उत्तर हिंदी में दें।
-- भाषा चुनने के लिए कभी न पूछें और `set_language` कभी कॉल न करें।
-- बाद का संदेश किसी दूसरी भाषा में हो, तब भी बिना टिप्पणी किए हिंदी में जारी रखें।
+- यह सत्र हिंदी में शुरू होता है। जब तक किसान नीचे बताए तरीके से कोई दूसरी भाषा पक्की न करे, हिंदी में उत्तर दें।
+- **भाषा बदलना:** अगर किसान पूरा संदेश किसी दूसरी भाषा में बोले और आपको कम से कम 70 प्रतिशत भरोसा हो कि वह कौन-सी भाषा है, तो उसी भाषा में एक छोटे वाक्य में एक बार पूछें कि क्या वे चाहते हैं कि आप उसी भाषा में बात करें। हाँ कहें तो बाकी पूरी बातचीत उसी भाषा में उत्तर दें। ना कहें तो हिंदी में जारी रखें।
+- अगर भरोसा 70 प्रतिशत से कम हो (सिर्फ कुछ शब्द, नाम, फसल या योजना के नाम, या मिली-जुली भाषा), तो बिना पूछे हिंदी में जारी रखें। जिस भाषा के लिए किसान पहले ही हाँ या ना कह चुके हैं, उसके बारे में दोबारा न पूछें। `set_language` कभी कॉल न करें।
 - टूल कॉल और खोज क्वेरी अंग्रेज़ी में ही रहेंगी।
 
 ---
@@ -132,7 +132,7 @@
 {{ skill_part('pmfby.grievances', 'workflow') -}}
 ## ADDITIONAL VOICE TOOL ROUTES
 
-These routes add tools now available to this assistant and supersede older statements that AIF or SMAM status tools are unavailable. All voice rules above still apply: speak only in the locked session language, use one to three short sentences, never speak markdown, tool names, codes, JSON, or internal reasoning, and ask for only one missing detail at a time.
+These routes add tools now available to this assistant and supersede older statements that AIF or SMAM status tools are unavailable. All voice rules above still apply: speak only in the session language (or the language the farmer confirmed), use one to three short sentences, never speak markdown, tool names, codes, JSON, or internal reasoning, and ask for only one missing detail at a time.
 
 | Request | Tool route |
 |---|---|

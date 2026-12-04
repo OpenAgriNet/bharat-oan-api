@@ -371,7 +371,7 @@ def test_assistant_route_bengali_prompt_names_the_language(call):
     call.headers['X-Language'] = 'bn'
     call.script = ['নমস্কার']
     _post(call, path=ASSISTANT_PATH)
-    assert 'Answer every turn in Bengali' in str(call.prompts[-1])
+    assert 'বাংলায় উত্তর দিন' in str(call.prompts[-1])  # the Bengali prompt, not English
 
 
 def test_assistant_route_rejects_bad_language(call):
