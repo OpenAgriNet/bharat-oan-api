@@ -1,4 +1,4 @@
-"""Assistant profile: Bharati's voice persona and skills without call behaviour (see docs/superpowers/specs)."""
+"""Assistant profile: Bharati's voice persona and skills without call behaviour (see docs/skills.md)."""
 import re
 from functools import lru_cache
 from pathlib import Path
