@@ -3,7 +3,6 @@ skills:
   # Assistant profile only (agents.assistant in this file): mock ID lookups, fixtures in assets/mocks.
   transaction.lookup:
     prompt_dir: skills/transaction/lookup
-    english_only: true
     tools:
     - mock_transaction_lookup
   ffs.booking:

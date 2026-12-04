@@ -42,8 +42,8 @@ to this profile, for demos and tests before a real transaction backend exists.
 - Assistant agent: `prompt_dir: assistant`, `prompt_stem: assistant`, `skill_variant: voice`, `layout: slots`,
   `languages` = voice's 11, `enabled_skills` = voice's list minus `feedback.collect`, plus `transaction.lookup`;
   `preloaded_skills: all`; same `skill_bindings` as voice.
-- Minimal change (user, 2026-12-03): do not disturb the voice agent. Only catalog change: the opt-in `english_only` skill flag (one
-  English file for the mock skill). bn, gu, pa, od are
+- Minimal change (user, 2026-12-03): do not disturb the voice agent. No catalog code change: the mock skill is one English
+  file with symlinks for the other languages. bn, gu, pa, od are
   plain copies of the English prompt with the language name written in (`assistant_{lang}.md`).
   Voice prompts, voice skill texts and `voice_agent` untouched.
 - Per-language assistant prompts are derived from the existing translated `voice_{lang}.md` with the same cuts

@@ -37,9 +37,6 @@ class Skill(Definition):
     prompt_dir: str
     tools: list[str]
     requires: list[str] = Field(default_factory=list)
-    # One English file (<stem>_en.md) serves every language of the agent; the reply language comes from the
-    # agent's global prompt.
-    english_only: bool = False
 
 
 class Binding(Definition):
@@ -147,8 +144,7 @@ class SkillCatalog:
             variant = config.skill_variants.get(name) or config.skill_variant
             if variant:
                 folder = folder / variant
-            language = 'en' if skill.english_only else config.languages[0]
-            if (folder / f'{Path(skill.prompt_dir).name}_{language}.md').is_file():
+            if (folder / f'{Path(skill.prompt_dir).name}_{config.languages[0]}.md').is_file():
                 found.add(name)
         return frozenset(found)
 
@@ -170,13 +166,12 @@ class SkillCatalog:
         config = self.manifest.agents[agent]
         if language not in config.languages:
             raise ValueError(f'Unsupported language {language!r} for {agent}')
-        skill = self.manifest.skills[skill_id]
-        folder = self.path(skill.prompt_dir)
+        folder = self.path(self.manifest.skills[skill_id].prompt_dir)
         stem = folder.name
         variant = config.skill_variants.get(skill_id) or config.skill_variant
         if variant:
             folder = self.path(str(folder.relative_to(self.root) / variant))
-        text = (folder / f'{stem}_{"en" if skill.english_only else language}.md').read_text()
+        text = (folder / f'{stem}_{language}.md').read_text()
         match = re.match(r'\A---\n(.*?)\n---\n(.*)\Z', text, re.S)
         if not match:
             raise ValueError(f'Missing summary front matter: {folder}/{stem}_{language}.md')

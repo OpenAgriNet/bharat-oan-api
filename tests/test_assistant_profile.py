@@ -66,10 +66,14 @@ def test_english_prompts_name_their_session_language(lang, name):
 
 
 def test_transaction_skill_is_one_english_file():
+    # One real file; the other languages are symlinks to it (the catalog needs a file per language).
     from pathlib import Path
     folder = Path(__file__).resolve().parents[1] / 'assets/prompts/skills/transaction/lookup/voice'
-    assert sorted(p.name for p in folder.iterdir()) == ['lookup_en.md']
-    assert 'TRANSACTION LOOKUP' in _render('hi')  # english_only: the en file serves hi
+    real = [p.name for p in folder.iterdir() if not p.is_symlink()]
+    assert real == ['lookup_en.md']
+    links = {p.name: p.readlink().as_posix() for p in folder.iterdir() if p.is_symlink()}
+    assert links == {f'lookup_{lang}.md': 'lookup_en.md' for lang in LANGS if lang != 'en'}
+    assert 'TRANSACTION LOOKUP' in _render('hi')
 
 
 @pytest.mark.parametrize('lang', LANGS)
