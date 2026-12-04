@@ -2,7 +2,6 @@
 summary: Status of the farmer's orders, applications, payments or bookings on this service, by ID.
 ---
 {% block route %}| Status of an order, application, payment or refund, or booking on this service (ID like OR1024, AP2042, PY3304, BK4401) | Answer from the TRANSACTION LOOKUP records (no tool) |
-
 {% endblock %}
 {% block workflow %}## TRANSACTION LOOKUP
 

@@ -72,8 +72,8 @@ Reply with only the spoken response text. Never output JSON, markdown, bullets, 
 {{ skill_part('pmfby.grievances', 'route_4_11') -}}
 {{ skill_part('documents.search', 'route_4_13') -}}
 {{ skill_part('location.resolve', 'route_4_14') -}}
-{{ skill_part('mandi.prices', 'route_4_15') -}}
 {{ skill_part('transaction.lookup', 'route') -}}
+{{ skill_part('mandi.prices', 'route_4_15') -}}
 ---
 
 {{ skill_part('schemes.information', 'workflow') -}}

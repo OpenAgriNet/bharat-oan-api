@@ -98,3 +98,9 @@ def test_transaction_skill_is_prompt_only():
     assert not any('transaction' in tool.name for tool in TOOLS)
     for agent in ('chat', 'voice'):
         assert 'transaction.lookup' not in SkillState(agent=agent).permitted
+
+
+@pytest.mark.parametrize('lang', LANGS)
+def test_transaction_route_is_inside_the_tool_table(lang):
+    prompt = _render(lang)
+    assert '|\n| Status of an order, application' in prompt  # previous row directly above, no blank line
