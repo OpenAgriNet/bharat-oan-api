@@ -20,9 +20,6 @@ logger = get_logger(__name__)
 get_catalog().validate_tools(TOOLS)
 
 VOICE_AGENT = "voice"
-# X-Call-Type: assistant — the same agent and tools with the manifest's `assistant` profile (no call behaviour).
-ASSISTANT_AGENT = "assistant"
-CALL_TYPES = (VOICE_AGENT, ASSISTANT_AGENT)
 VOICE_USE_CASE = "voice"
 
 # Gemma sometimes narrates a tool call ("I will check the details. One moment

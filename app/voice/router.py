@@ -8,7 +8,8 @@ from app.voice.completions import generate_openai_stream, generate_openai_respon
 from app.voice.auth import get_current_user
 from app.voice.languages import parse_iso_language_header
 from app.services.session_state import load_state
-from agents.voice import CALL_TYPES, VOICE_AGENT
+from agents.assistant import CALL_TYPES
+from agents.voice import VOICE_AGENT
 from helpers.utils import get_logger
 
 logger = get_logger(__name__)

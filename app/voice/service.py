@@ -9,7 +9,8 @@ from pydantic_ai import AgentRunResultEvent
 import json
 import os
 import re
-from agents.voice import ASSISTANT_AGENT, VOICE_AGENT, VOICE_USE_CASE, voice_agent
+from agents.assistant import ASSISTANT_AGENT
+from agents.voice import VOICE_AGENT, VOICE_USE_CASE, voice_agent
 from agents.deps import FarmerContext
 from agents.model_registry import get_registry
 from agents.skill_policy import SkillState
