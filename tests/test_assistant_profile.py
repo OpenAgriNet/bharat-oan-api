@@ -51,13 +51,30 @@ def test_call_wording_check_catches_the_voice_prompt(lang):
     assert CALL_WORDING.search((PROMPTS / f'voice/voice_{lang}.md').read_text())
 
 
-def test_assistant_excludes_feedback():
+# Real-user status and booking skills (OTP or ID checks on real records) are not in the demo assistant.
+REAL_USER_SKILLS = {'status.context', 'soil_health.status', 'pm_kisan.status', 'pm_kisan.grievances', 'pmfby.status',
+                    'pmfby.grievances', 'smam.status', 'bihar_schemes.status', 'aif.status', 'kcc.status',
+                    'khc.grievances', 'ffs.booking', 'feedback.collect'}
+
+
+def test_assistant_skills_are_advisory_plus_sandbox():
     from agents.skill_policy import SkillState
     state = SkillState(agent='assistant')
-    assert 'feedback.collect' not in state.permitted and 'submit_feedback' not in state.allowed_tools
-    assert 'transaction.lookup' in state.active
     voice = SkillState(agent='voice')
-    assert state.permitted == (voice.permitted - {'feedback.collect'}) | {'transaction.lookup'}
+    assert state.permitted == (voice.permitted - REAL_USER_SKILLS) | {'transaction.lookup'}
+    assert 'transaction.lookup' in state.active
+    for tool in ('initiate_pm_kisan_status_check', 'check_pmfby_status_with_otp', 'pmkisan_grievance_send_otp',
+                 'check_shc_status', 'ffs_send_otp', 'submit_feedback'):
+        assert tool in voice.allowed_tools and tool not in state.allowed_tools, tool
+
+
+@pytest.mark.parametrize('lang', LANGS)
+def test_assistant_prompt_has_no_real_user_status_tools(lang):
+    prompt = _render(lang)
+    for tool in ('initiate_pm_kisan_status_check', 'check_pmfby_status_with_otp', 'pmkisan_grievance_send_otp',
+                 'check_shc_status', 'ffs_send_otp', 'submit_feedback'):
+        assert tool not in prompt, (lang, tool)
+    assert 'supersede older statements' not in prompt
 
 
 @pytest.mark.parametrize('lang', [lang for lang in LANGS if lang != 'en'])

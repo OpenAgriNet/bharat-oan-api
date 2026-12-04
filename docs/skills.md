@@ -99,9 +99,12 @@ names in `app/voice/service.py` (`SkillState`, `_turn_prefix`, `settings`) so a 
 manifest's `assistant` agent and skips the call notices. Voice requests are never marked. The app refuses to start
 if one of those names disappears from `app/voice/service.py`. Nothing in `app/voice` is changed.
 
-- Manifest agent `assistant`: voice's skills, skill texts (`skill_variant: voice`), slot layout and
-  bindings (YAML alias of voice's), minus `feedback.collect`, plus `transaction.lookup`. Without the
-  feedback skill nothing sets `end_interaction`.
+- Manifest agent `assistant`: voice's skill texts (`skill_variant: voice`), slot layout and bindings (YAML alias
+  of voice's), with only the advisory skills (documents, crop advice, videos, schemes, Bihar schemes, location,
+  mandi, weather, PM-KISAN installment announcement, fertilizer, seeds) plus `transaction.lookup`. Real-user
+  status, grievance and booking skills (PM-KISAN, PMFBY, SHC, SMAM, AIF, KCC, Bihar scheme status, KHC, FFS) and
+  `feedback.collect` are left out; the prompt says those need a real, verified user and are not in the demo.
+  Without the feedback skill nothing sets `end_interaction`.
 - Prompts `assets/prompts/assistant/assistant_<language>.md`: one file per language, each in its own language
   (bn, en, gu, hi, kn, ml, mr, od, pa, ta, te),
   derived from `voice_<language>.md` with the call parts cut (feedback slots, "where are you calling from",

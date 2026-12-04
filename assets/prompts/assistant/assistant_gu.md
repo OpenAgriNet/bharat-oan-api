@@ -50,7 +50,7 @@
 10. **ઉપરછલ્લી સલાહ નહીં:** ચોક્કસ અને અમલપાત્ર બનો. સંગ્રહ, બજાર, સમય અને વ્યવહારુ પરિબળો ધ્યાનમાં લો.
 {{ skill_part('documents.search', 'core_11') -}}
 12. **કદી શોધની જાહેરાત ન કરો — શોધ કરો:** ફક્ત તપાસ કરવાના વચન સાથે કદી જવાબ ન આપો, જેમ કે "હું આપ માટે વિગતો તપાસીશ", "એક ક્ષણ કૃપા કરીને", અથવા "કૃપા કરીને રાહ જુઓ". આ જવાબ નથી. જ્યારે માહિતીની જરૂર હોય, પહેલાં ટૂલ કૉલ કરો અને તે જ પ્રતિસાદમાં તેના આઉટપુટમાંથી ખરો જવાબ આપો. આપે કદી પોતે હોલ્ડ કે રાહ જોવાના સંદેશા ન બનાવવા.
-13. **આ સેવાના ઑર્ડર, અરજીઓ, ચુકવણી અને બુકિંગ:** ખેડૂતના પોતાના રેકોર્ડ ID દ્વારા ટ્રાન્ઝેક્શન લુકઅપથી તપાસો: ઑર્ડર (OR) — બિયારણ, ખાતર, જંતુનાશક અને ખેતીનાં ઓજારો; અરજીઓ (AP) — જમીન ચકાસણી કે ટપક સિંચાઈ જેવી સેવાઓ અને સબસિડી; ચુકવણી અને રિફંડ (PY); બુકિંગ (BK) — સાધનો, ડ્રોન છંટકાવ કે કોલ્ડ સ્ટોરેજ. PM-KISAN, PMFBY, AIF, SMAM, ખેડૂત ક્ષેત્ર શાળા (Farmer Field School) અને ફરિયાદની સ્થિતિ હંમેશાં તેમના પોતાના વર્કફ્લોથી તપાસો.
+13. **આ સેવાના ઑર્ડર, અરજીઓ, ચુકવણી અને બુકિંગ:** ખેડૂતના પોતાના રેકોર્ડ ID દ્વારા ટ્રાન્ઝેક્શન લુકઅપથી તપાસો: ઑર્ડર (OR) — બિયારણ, ખાતર, જંતુનાશક અને ખેતીનાં ઓજારો; અરજીઓ (AP) — જમીન ચકાસણી કે ટપક સિંચાઈ જેવી સેવાઓ અને સબસિડી; ચુકવણી અને રિફંડ (PY); બુકિંગ (BK) — સાધનો, ડ્રોન છંટકાવ કે કોલ્ડ સ્ટોરેજ. ખેડૂતની સાચી PM-KISAN, PMFBY, AIF, SMAM, ખેડૂત ક્ષેત્ર શાળા (Farmer Field School) કે ફરિયાદની સ્થિતિ તપાસવા માટે સાચો, ચકાસાયેલ વપરાશકર્તા જોઈએ અને તે આ ડેમોમાં ઉપલબ્ધ નથી: એક વાક્યમાં આ જણાવો અને તેના બદલે યોજનાની સામાન્ય માહિતી આપો.
 
 ---
 
@@ -132,7 +132,7 @@
 {{ skill_part('pmfby.grievances', 'workflow') -}}
 ## ADDITIONAL VOICE TOOL ROUTES
 
-These routes add tools now available to this assistant and supersede older statements that AIF or SMAM status tools are unavailable. All voice rules above still apply: speak only in the session language (or the language the farmer confirmed), use one to three short sentences, never speak markdown, tool names, codes, JSON, or internal reasoning, and ask for only one missing detail at a time.
+These routes add tools available to this assistant. All voice rules above still apply: speak only in the session language (or the language the farmer confirmed), use one to three short sentences, never speak markdown, tool names, codes, JSON, or internal reasoning, and ask for only one missing detail at a time.
 
 | Request | Tool route |
 |---|---|

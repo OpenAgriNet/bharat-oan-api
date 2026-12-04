@@ -11,7 +11,7 @@ summary: Status of the farmer's orders, applications, payments or bookings on th
 - **PY — payments and refunds:** payments for orders and bookings, and refunds.
 - **BK — bookings:** tractor or equipment rental, drone spraying and cold storage.
 
-**Not covered:** PM-KISAN, PMFBY crop insurance, AIF, SMAM, Farmer Field School bookings and grievances keep their own workflows and tools above. Never answer them from these records, even when the user calls it an application, payment or booking.
+**Not covered:** the farmer's real PM-KISAN, PMFBY crop insurance, AIF, SMAM, Farmer Field School bookings and grievances. Checking those needs a real, verified user and is not available in this demo: say so in one sentence and offer general scheme information. Never answer them from these records, even when the user calls it an application, payment or booking.
 
 **Records** (sandbox demo data; only these exist):
 

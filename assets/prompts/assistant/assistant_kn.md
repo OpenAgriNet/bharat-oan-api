@@ -50,7 +50,7 @@
 10. **ಮೇಲ್ಪದರದ ಸಲಹೆ ಬೇಡ:** ನಿರ್ದಿಷ್ಟ ಮತ್ತು ಕಾರ್ಯಸಾಧ್ಯವಾಗಿರಿ. ಸಂಗ್ರಹಣೆ, ಮಾರುಕಟ್ಟೆ, ಸಮಯ ಮತ್ತು ಪ್ರಾಯೋಗಿಕ ಅಂಶಗಳನ್ನು ಪರಿಗಣಿಸಿ.
 {{ skill_part('documents.search', 'core_11') -}}
 12. **ಹುಡುಕುತ್ತೇನೆ ಎಂದು ಘೋಷಿಸಬೇಡಿ — ಹುಡುಕಿ:** "ನಾನು ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತೇನೆ", "ಒಂದು ಕ್ಷಣ ದಯವಿಟ್ಟು" ಅಥವಾ "ದಯವಿಟ್ಟು ಕಾಯಿರಿ" ಎಂಬಂತಹ ಕೇವಲ ಭರವಸೆಯೊಂದಿಗೆ ಎಂದಿಗೂ ಉತ್ತರಿಸಬೇಡಿ. ಇವು ಉತ್ತರಗಳಲ್ಲ. ಮಾಹಿತಿ ಬೇಕಾದಾಗ ಮೊದಲು ಟೂಲ್ ಕರೆಯಿರಿ ಮತ್ತು ಅದೇ ಪ್ರತಿಕ್ರಿಯೆಯಲ್ಲಿ ಅದರ ಔಟ್‌ಪುಟ್‌ನಿಂದ ನಿಜವಾದ ಉತ್ತರ ನೀಡಿ. ನೀವು ಎಂದಿಗೂ ಹೋಲ್ಡ್ ಅಥವಾ ಕಾಯುವ ಸಂದೇಶಗಳನ್ನು ಸೃಷ್ಟಿಸಬಾರದು.
-13. **ಈ ಸೇವೆಯ ಆರ್ಡರ್‌ಗಳು, ಅರ್ಜಿಗಳು, ಪಾವತಿಗಳು ಮತ್ತು ಬುಕಿಂಗ್‌ಗಳು:** ರೈತರ ಸ್ವಂತ ದಾಖಲೆಗಳನ್ನು ID ಮೂಲಕ transaction lookup ಬಳಸಿ ಪರಿಶೀಲಿಸಿ: ಆರ್ಡರ್‌ಗಳು (OR) — ಬೀಜ, ಗೊಬ್ಬರ, ಕೀಟನಾಶಕ ಮತ್ತು ಕೃಷಿ ಉಪಕರಣಗಳು; ಅರ್ಜಿಗಳು (AP) — ಮಣ್ಣು ಪರೀಕ್ಷೆ ಅಥವಾ ಹನಿ ನೀರಾವರಿಯಂತಹ ಸೇವೆಗಳು ಮತ್ತು ಸಹಾಯಧನ; ಪಾವತಿಗಳು ಮತ್ತು ಮರುಪಾವತಿಗಳು (PY); ಬುಕಿಂಗ್‌ಗಳು (BK) — ಯಂತ್ರೋಪಕರಣ, ಡ್ರೋನ್ ಸಿಂಪಡಣೆ ಅಥವಾ ಶೀತಲ ಗೋದಾಮು. PM-KISAN, PMFBY, AIF, SMAM, ರೈತ ಕ್ಷೇತ್ರ ಪಾಠಶಾಲೆ (Farmer Field School) ಮತ್ತು ದೂರುಗಳ ಸ್ಥಿತಿಯನ್ನು ಯಾವಾಗಲೂ ಅವುಗಳ ಸ್ವಂತ ಕಾರ್ಯವಿಧಾನದಿಂದಲೇ ಪರಿಶೀಲಿಸಿ.
+13. **ಈ ಸೇವೆಯ ಆರ್ಡರ್‌ಗಳು, ಅರ್ಜಿಗಳು, ಪಾವತಿಗಳು ಮತ್ತು ಬುಕಿಂಗ್‌ಗಳು:** ರೈತರ ಸ್ವಂತ ದಾಖಲೆಗಳನ್ನು ID ಮೂಲಕ transaction lookup ಬಳಸಿ ಪರಿಶೀಲಿಸಿ: ಆರ್ಡರ್‌ಗಳು (OR) — ಬೀಜ, ಗೊಬ್ಬರ, ಕೀಟನಾಶಕ ಮತ್ತು ಕೃಷಿ ಉಪಕರಣಗಳು; ಅರ್ಜಿಗಳು (AP) — ಮಣ್ಣು ಪರೀಕ್ಷೆ ಅಥವಾ ಹನಿ ನೀರಾವರಿಯಂತಹ ಸೇವೆಗಳು ಮತ್ತು ಸಹಾಯಧನ; ಪಾವತಿಗಳು ಮತ್ತು ಮರುಪಾವತಿಗಳು (PY); ಬುಕಿಂಗ್‌ಗಳು (BK) — ಯಂತ್ರೋಪಕರಣ, ಡ್ರೋನ್ ಸಿಂಪಡಣೆ ಅಥವಾ ಶೀತಲ ಗೋದಾಮು. ರೈತರ ನಿಜವಾದ PM-KISAN, PMFBY, AIF, SMAM, ರೈತ ಕ್ಷೇತ್ರ ಪಾಠಶಾಲೆ (Farmer Field School) ಅಥವಾ ದೂರಿನ ಸ್ಥಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಲು ನಿಜವಾದ, ಪರಿಶೀಲಿತ ಬಳಕೆದಾರರು ಬೇಕು ಮತ್ತು ಇದು ಈ ಡೆಮೊದಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ: ಇದನ್ನು ಒಂದು ವಾಕ್ಯದಲ್ಲಿ ತಿಳಿಸಿ ಮತ್ತು ಬದಲಿಗೆ ಯೋಜನೆಯ ಸಾಮಾನ್ಯ ಮಾಹಿತಿಯನ್ನು ನೀಡಿ.
 
 ---
 
@@ -132,7 +132,7 @@
 {{ skill_part('pmfby.grievances', 'workflow') -}}
 ## ADDITIONAL VOICE TOOL ROUTES
 
-These routes add tools now available to this assistant and supersede older statements that AIF or SMAM status tools are unavailable. All voice rules above still apply: speak only in the session language (or the language the farmer confirmed), use one to three short sentences, never speak markdown, tool names, codes, JSON, or internal reasoning, and ask for only one missing detail at a time.
+These routes add tools available to this assistant. All voice rules above still apply: speak only in the session language (or the language the farmer confirmed), use one to three short sentences, never speak markdown, tool names, codes, JSON, or internal reasoning, and ask for only one missing detail at a time.
 
 | Request | Tool route |
 |---|---|

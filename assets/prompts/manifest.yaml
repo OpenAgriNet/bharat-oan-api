@@ -275,11 +275,10 @@ agents:
     skill_variant: voice
     layout: slots
     languages: [bn, en, gu, hi, kn, ml, mr, od, pa, ta, te]
+    # Advisory skills plus the sandbox transaction.lookup. Real-user status, grievance and booking skills (OTP or ID
+    # checks on real records: PM-KISAN, PMFBY, SHC, SMAM, AIF, KCC, Bihar schemes, KHC, FFS) are left out of the demo.
     enabled_skills: [documents.search, crop.advice, videos.search, schemes.information,
-      schemes.bihar, location.resolve, mandi.prices, weather.forecast, status.context,
-      soil_health.status, pm_kisan.status, pm_kisan.grievances, pm_kisan.installments,
-      pmfby.status, pmfby.grievances, fertilizer.recommendations, seeds.availability,
-      smam.status, bihar_schemes.status, aif.status, kcc.status, khc.grievances,
-      ffs.booking, transaction.lookup]
+      schemes.bihar, location.resolve, mandi.prices, weather.forecast, pm_kisan.installments,
+      fertilizer.recommendations, seeds.availability, transaction.lookup]
     preloaded_skills: all
     skill_bindings: *voice_skill_bindings
