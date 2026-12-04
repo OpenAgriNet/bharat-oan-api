@@ -24,7 +24,7 @@
 
 - Request without `X-Call-Type` → identical prompt, tools and output to `bh-dev`.
 - `X-Call-Type` with case/space (`Assistant `) → assistant; unknown (`foo`) → 400.
-- ID spoken loosely ("ab 12-34") → finds `AB1234`.
+- ID spoken loosely ("or 10-24") → finds `OR1024`.
 - Caller language bn → common prompt renders with "Bengali".
 - Same session switching call type between turns → no `transaction.lookup` in voice turn.
 

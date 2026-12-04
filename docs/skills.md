@@ -107,9 +107,14 @@ The voice endpoint (`POST /api/v1/chat/completions`) serves a second profile whe
   (the session language's English name).
 - No first-turn hold message, recording disclaimer or delay apology (`app/voice/service.py`).
 - `transaction.lookup` (assistant only, `english_only: true`: one file, `voice/lookup_en.md`, for all
-  languages): `mock_transaction_lookup(transaction_id)` reads
-  `assets/mocks/transactions.json`; IDs are normalised (`ab 12-34` -> `AB1234`); unknown IDs return
-  `not_found`. Mock data only.
+  languages): `mock_transaction_lookup(transaction_id)` reads `assets/mocks/transactions.json`. Scope: this
+  service's own records, ID = category prefix + four digits: `OR` orders (seeds, fertilizer, pesticide, tools),
+  `AP` service/subsidy applications (soil testing, drip, solar pump), `PY` payments and refunds, `BK` bookings
+  (tractor, drone spraying, cold storage). Not PM-KISAN, PMFBY, AIF, SMAM, FFS or grievances: those keep their
+  own tools (assistant prompt rule 13). Records carry details, provider, dated `history`, `related_id` (order
+  and its payment) and `next_step`; the tool adds the linked record's status. IDs are normalised
+  (`or 10-24` -> `OR1024`); unknown IDs return `not_found`, plus a format `hint` when malformed. Read-only:
+  the skill never cancels, pays or edits. Mock data only.
 
 A request without the header behaves exactly as before (`tests/test_voice_surface.py` pins the voice prompt
 hashes). Tests: `tests/test_assistant_profile.py`, `tests/test_mock_transaction.py`, and the `call_type`

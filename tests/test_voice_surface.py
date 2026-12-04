@@ -365,9 +365,9 @@ def test_call_type_invalid_400(call):
 
 def test_switching_call_type_drops_assistant_skills(call):
     call.headers['X-Language'] = 'en'
-    call.script = [('tool', 'mock_transaction_lookup', {'transaction_id': 'AB1234'}), 'Out for delivery.',
+    call.script = [('tool', 'mock_transaction_lookup', {'transaction_id': 'OR1024'}), 'Out for delivery.',
                    'Hello again.']
-    _post(call, 'order AB1234', **{'X-Call-Type': 'assistant'})
+    _post(call, 'order OR1024', **{'X-Call-Type': 'assistant'})
     _post(call, 'hello')
     assert 'mock_transaction_lookup' not in call.tools[-1]
 

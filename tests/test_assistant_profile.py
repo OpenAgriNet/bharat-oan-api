@@ -66,3 +66,21 @@ def test_transaction_skill_is_one_english_file():
     folder = Path(__file__).resolve().parents[1] / 'assets/prompts/skills/transaction/lookup/voice'
     assert sorted(p.name for p in folder.iterdir()) == ['lookup_en.md']
     assert 'TRANSACTION LOOKUP' in _render('hi')  # english_only: the en file serves hi
+
+
+@pytest.mark.parametrize('lang', ['en', 'hi', 'ta', 'kn', 'mr', 'te', 'ml', 'common'])
+def test_rule_13_scopes_transactions_and_keeps_scheme_workflows(lang):
+    # Rule 13 names what the mock lookup covers and hands real scheme status to its own workflows.
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[1] / f'assets/prompts/assistant/assistant_{lang}.md').read_text()
+    rule = next(line for line in text.splitlines() if line.startswith('13. '))
+    for name in ('OR', 'AP', 'PY', 'BK', 'PM-KISAN', 'PMFBY', 'AIF', 'SMAM'):
+        assert name in rule, (lang, name)
+
+
+def test_transaction_workflow_covers_scope_statuses_and_limits():
+    prompt = _render('en')
+    workflow = prompt[prompt.index('## TRANSACTION LOOKUP'):]
+    for phrase in ('What it covers', 'Not covered', 'PM-KISAN', 'hint', 'related', 'history', 'Cannot change',
+                   'Several IDs', 'failed', 'rejected'):
+        assert phrase in workflow, phrase
