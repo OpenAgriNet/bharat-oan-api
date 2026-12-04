@@ -31,7 +31,8 @@ def test_inventory_and_language_coverage():
             variant = config.skill_variants.get(name) or config.skill_variant
             if variant:
                 folder /= variant
-            for language in config.languages:
+            # english_only: one <stem>_en.md serves every language.
+            for language in (['en'] if cat.manifest.skills[name].english_only else config.languages):
                 expected.setdefault(folder, set()).add(f'{stem}_{language}.md')
     found = {p for p in (PROMPT_DIR / 'skills').rglob('*.md') if re.search(r'_[a-z]{2,3}\.md$',p.name)}
     assert found == {folder / filename for folder, files in expected.items() for filename in files}, \

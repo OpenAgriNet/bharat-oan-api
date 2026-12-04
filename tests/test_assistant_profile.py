@@ -59,3 +59,10 @@ def test_common_prompt_uses_reply_language():
     prompt = _render('bn', reply_language='Bengali')
     assert 'Answer every turn in Bengali' in prompt
     assert _render('en').count('Bengali') == 0  # en has its own prompt, locked to English
+
+
+def test_transaction_skill_is_one_english_file():
+    from pathlib import Path
+    folder = Path(__file__).resolve().parents[1] / 'assets/prompts/skills/transaction/lookup/voice'
+    assert sorted(p.name for p in folder.iterdir()) == ['lookup_en.md']
+    assert 'TRANSACTION LOOKUP' in _render('hi')  # english_only: the en file serves hi

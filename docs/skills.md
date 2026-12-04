@@ -35,7 +35,8 @@ skills are intentionally preserved for the subsequent prompt review.
 ## Adding a skill or tool
 
 1. Implement/register any new business tools in `agents/tools/__init__.py`.
-2. Add a skill directory and one prompt per language supported by its agent.
+2. Add a skill directory and one prompt per language supported by its agent (or one `<workflow>_en.md`
+   with `english_only: true` on the skill: the English file then serves every language).
 3. Add one `skills` entry to the manifest: `prompt_dir`, `tools`, and optional `requires`.
 4. Run the tests below. They detect unregistered tools, orphan skill folders,
    missing languages, duplicate keys, and tool instructions leaking into Agrinet.
@@ -105,7 +106,8 @@ The voice endpoint (`POST /api/v1/chat/completions`) serves a second profile whe
   `assistant_common.md` serves bn, gu, pa, od through symlinks and answers in `{{ reply_language }}`
   (the session language's English name).
 - No first-turn hold message, recording disclaimer or delay apology (`app/voice/service.py`).
-- `transaction.lookup` (assistant only): `mock_transaction_lookup(transaction_id)` reads
+- `transaction.lookup` (assistant only, `english_only: true`: one file, `voice/lookup_en.md`, for all
+  languages): `mock_transaction_lookup(transaction_id)` reads
   `assets/mocks/transactions.json`; IDs are normalised (`ab 12-34` -> `AB1234`); unknown IDs return
   `not_found`. Mock data only.
 
